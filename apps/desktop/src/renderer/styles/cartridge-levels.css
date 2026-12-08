@@ -1,0 +1,82 @@
+.cartridge-section {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.cartridge-heading,
+.cartridge-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cartridge-heading h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.cartridge-refresh {
+  padding: 5px;
+  min-height: 28px;
+}
+.cartridge-refresh.loading svg {
+  animation: spin 1s linear infinite;
+}
+.cartridge-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 24px;
+}
+.cartridge {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.cartridge-label {
+  font-size: 12px;
+}
+.cartridge-label strong {
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cartridge-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--raised);
+}
+.cartridge-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--toner);
+}
+.cartridge-black {
+  --toner: #73737c;
+}
+.cartridge-cyan {
+  --toner: #24add1;
+}
+.cartridge-magenta {
+  --toner: #cd509c;
+}
+.cartridge-yellow {
+  --toner: #d0ac30;
+}
+.cartridge-track.unknown {
+  background: var(--raised);
+  border: 1px solid var(--border);
+}
+.cartridge-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+@media (max-width: 420px) {
+  .cartridge-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,175 @@
+/* Shared timings follow the T3 controls, drawers and dialog surfaces. */
+:root {
+  --motion-control: 150ms;
+  --motion-panel: 200ms;
+  --motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --control-color-duration: var(--motion-control);
+}
+
+:root[data-pointer-focus] select:focus {
+  outline: none;
+}
+select:focus-visible {
+  outline-offset: -2px;
+}
+
+.button,
+.choice-option,
+input,
+select {
+  transition:
+    background-color var(--control-color-duration),
+    border-color var(--control-color-duration),
+    color var(--control-color-duration),
+    box-shadow var(--control-color-duration),
+    opacity var(--motion-control);
+}
+.navigation-frame {
+  transition: width var(--motion-panel) var(--motion-ease);
+}
+.navigation,
+.navigation::before,
+.page-rail,
+.theme-control::before {
+  transition: translate var(--motion-panel) var(--motion-ease);
+}
+.scan-workspace {
+  transition:
+    grid-template-columns var(--motion-panel) var(--motion-ease),
+    grid-template-rows var(--motion-panel) var(--motion-ease);
+}
+.workspace-stack {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.recovery-toast {
+  transition:
+    translate var(--motion-panel) var(--motion-ease),
+    opacity var(--motion-panel) ease-out,
+    display var(--motion-panel) allow-discrete;
+}
+.recovery-toast[inert] {
+  translate: 0 calc(-100% - 10px);
+  opacity: 0;
+}
+@starting-style {
+  .recovery-toast:not([inert]) {
+    translate: 0 calc(-100% - 10px);
+    opacity: 0;
+  }
+}
+.workspace-slot {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity var(--motion-control) var(--motion-ease),
+    visibility var(--motion-control);
+}
+.workspace-slot[inert] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.modal-backdrop {
+  transition: opacity var(--motion-panel) ease-in-out;
+}
+.modal {
+  transition:
+    opacity var(--motion-panel) ease-in-out,
+    scale var(--motion-panel) ease-in-out;
+}
+.modal-backdrop:is([data-starting-style], [data-ending-style]),
+.modal:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+.modal:is([data-starting-style], [data-ending-style]) {
+  scale: 0.98;
+}
+.page-menu {
+  transform-origin: top left;
+  transition:
+    opacity var(--motion-control),
+    scale var(--motion-control),
+    visibility var(--motion-control);
+}
+.page-menu[inert] {
+  opacity: 0;
+  visibility: hidden;
+  scale: 0.98;
+}
+.page-menu-anchor > .button svg {
+  transition: rotate var(--motion-control) var(--motion-ease);
+}
+.page-menu-anchor > .button[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+@media (max-width: 1200px) {
+  .inspector {
+    transition:
+      translate var(--motion-panel) var(--motion-ease),
+      opacity var(--motion-panel),
+      visibility 0s;
+  }
+  .workspace:not(.inspector-open) .inspector {
+    visibility: hidden;
+    interactivity: inert;
+    opacity: 0;
+    translate: 100% 0;
+    transition-delay: 0s, 0s, var(--motion-panel);
+  }
+}
+.advanced-options::details-content {
+  interpolate-size: allow-keywords;
+  block-size: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    block-size var(--motion-panel) var(--motion-ease),
+    opacity var(--motion-control),
+    content-visibility var(--motion-panel) allow-discrete;
+}
+.advanced-options[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .advanced-options::details-content {
+    transition: none;
+  }
+}
+.cartridge-track span {
+  transition: width var(--motion-panel) var(--motion-ease);
+}
+@keyframes surface-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.notice,
+.export-receipt,
+.submission-card,
+.empty-state,
+.range-field,
+.crop-bottom-actions,
+.export-summary {
+  animation: surface-in var(--motion-control) ease-out;
+}
+.operation-status,
+.heading-actions > .button,
+.dirty-dot {
+  animation: fade-in var(--motion-control) ease-out;
+}

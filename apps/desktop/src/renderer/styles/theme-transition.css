@@ -1,0 +1,83 @@
+/* Interpolate each theme color once. Descendant color transitions can restart
+   as inherited colors change, making text blink after the surfaces settle. */
+@property --canvas {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --panel {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --raised {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --stage {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --border-strong {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --accent-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --focus {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --error {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --error-bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --success {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+:root[data-theme-transition] {
+  transition-property:
+    --canvas, --panel, --raised, --stage, --text, --muted, --border,
+    --border-strong, --accent, --accent-text, --focus, --error, --error-bg,
+    --success;
+  transition-duration: 280ms;
+  transition-timing-function: ease-in-out;
+}
+:root[data-theme-transition] {
+  --control-color-duration: 0s;
+}

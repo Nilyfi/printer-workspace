@@ -1,0 +1,93 @@
+.scan-actions {
+  display: flex;
+  gap: 8px;
+}
+.scan-actions > .button {
+  min-width: 0;
+  padding-inline: 10px;
+}
+.scan-actions > .primary {
+  flex: 1;
+}
+.scan-region-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+.scan-region-viewport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: min(66vh, 760px);
+  min-height: 200px;
+}
+.scan-region-surface {
+  position: relative;
+  width: min(100%, calc(min(66vh, 760px) * var(--region-ratio)));
+  aspect-ratio: var(--region-ratio);
+  max-height: 100%;
+  user-select: none;
+  background: #fff;
+}
+.scan-region-surface > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+.scan-region-dimming {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: #0006;
+}
+.scan-region-frame {
+  position: absolute;
+  border: 2px solid #27b7f2;
+  touch-action: none;
+  cursor: move;
+}
+.scan-region-handle {
+  position: absolute;
+  min-height: 0;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  background: #159bdd;
+  touch-action: none;
+}
+.scan-region-nw {
+  left: -8px;
+  top: -8px;
+  cursor: nwse-resize;
+}
+.scan-region-ne {
+  right: -8px;
+  top: -8px;
+  cursor: nesw-resize;
+}
+.scan-region-sw {
+  left: -8px;
+  bottom: -8px;
+  cursor: nesw-resize;
+}
+.scan-region-se {
+  right: -8px;
+  bottom: -8px;
+  cursor: nwse-resize;
+}
+@media (max-width: 650px) {
+  .scan-region-viewport {
+    height: 50vh;
+  }
+  .scan-region-surface {
+    width: min(100%, calc(50vh * var(--region-ratio)));
+  }
+}

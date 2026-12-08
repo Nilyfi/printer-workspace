@@ -1,0 +1,16 @@
+node_modules/
+dist/
+release/
+artifacts/
+.tools/
+.superpowers/
+**/bin/
+**/obj/
+**/publish/
+test-results/
+playwright-report/
+outputs/ui-qa/.runtime/
+outputs/ui-qa/
+*.log
+.env*
+.release-sources/
