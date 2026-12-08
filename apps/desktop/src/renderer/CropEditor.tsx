@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import {
   useEffect,
   useRef,
@@ -61,6 +62,7 @@ export function CropEditor({
   quad?: PerspectiveQuad;
   onQuadChange?: (quad: PerspectiveQuad) => void;
 }) {
+  const { t } = useI18n();
   const frame = useRef<HTMLDivElement>(null);
   const resize = (handle: Handle, x: number, y: number, current: CropRect) => {
     let left = current.x,
@@ -152,7 +154,7 @@ export function CropEditor({
       >
         <img
           src={url}
-          alt="Исходная страница для выбора границ"
+          alt={t("Исходная страница для выбора границ")}
           draggable={false}
         />
         <svg
@@ -175,14 +177,14 @@ export function CropEditor({
             width: `${(rect.width / width) * 100}%`,
             height: `${(rect.height / height) * 100}%`,
           }}
-          aria-label="Область обрезки"
+          aria-label={t("Область обрезки")}
         >
           {handles.map(([handle, label]) => (
             <button
               key={handle}
               type="button"
               className={`crop-handle handle-${handle}`}
-              aria-label={label}
+              aria-label={t(label)}
               onPointerDown={(event) => pointer(event, handle)}
               onKeyDown={(event) => keyboard(event, handle)}
             />
@@ -192,14 +194,14 @@ export function CropEditor({
       {showFields && (
         <div
           className="crop-fields"
-          aria-label="Координаты обрезки в пикселях исходника"
+          aria-label={t("Координаты обрезки в пикселях исходника")}
         >
           {(
             [
-              ["x", "Слева, px"],
-              ["y", "Сверху, px"],
-              ["width", "Ширина, px"],
-              ["height", "Высота, px"],
+              ["x", t("Слева, px")],
+              ["y", t("Сверху, px")],
+              ["width", t("Ширина, px")],
+              ["height", t("Высота, px")],
             ] as const
           ).map(([key, label]) => (
             <CropField
@@ -233,6 +235,7 @@ function PerspectiveEditor({
   onChange: (quad: PerspectiveQuad) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
   const frame = useRef<HTMLDivElement>(null);
   const latest = useRef(quad);
   latest.current = quad;
@@ -310,7 +313,7 @@ function PerspectiveEditor({
     <div
       className="perspective-editor"
       ref={container}
-      aria-label="Выравнивание по четырём углам"
+      aria-label={t("Выравнивание по четырём углам")}
     >
       <div
         className="perspective-image"
@@ -320,7 +323,7 @@ function PerspectiveEditor({
         <img
           src={url}
           draggable={false}
-          alt="Исходная страница для выбора четырёх углов"
+          alt={t("Исходная страница для выбора четырёх углов")}
         />
         <svg
           className="perspective-overlay"
@@ -342,15 +345,15 @@ function PerspectiveEditor({
           />
         </svg>
         {[
-          "Верхний левый угол",
-          "Верхний правый угол",
-          "Нижний правый угол",
-          "Нижний левый угол",
+          t("Верхний левый угол"),
+          t("Верхний правый угол"),
+          t("Нижний правый угол"),
+          t("Нижний левый угол"),
         ].map((label, index) => (
           <button
             key={label}
             className="perspective-corner"
-            aria-label={label}
+            aria-label={t(label)}
             type="button"
             style={{
               left: `${(quad[index].x / width) * 100}%`,

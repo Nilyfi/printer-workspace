@@ -18,7 +18,7 @@ await build({
   platform: "node",
   format: "cjs",
   target: "node24",
-  external: ["electron", "sharp"],
+  external: ["electron", "electron-updater", "sharp"],
   sourcemap: true,
 });
 await build({

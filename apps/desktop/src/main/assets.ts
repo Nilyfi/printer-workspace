@@ -1,3 +1,4 @@
+import { localized, type Language } from "../shared/language";
 import {
   mkdir,
   readFile,
@@ -11,8 +12,14 @@ import { randomUUID } from "node:crypto";
 export class AssetStore {
   private entries: Record<string, string> = {};
   private writes: Promise<void> = Promise.resolve();
-  constructor(public root: string) {
+  constructor(
+    public root: string,
+    private getLanguage: () => Language = () => "ru",
+  ) {
     this.root = path.resolve(root);
+  }
+  private t(russian: string, english: string): string {
+    return localized(this.getLanguage(), russian, english);
   }
   async init(): Promise<void> {
     await mkdir(this.root, { recursive: true });
@@ -21,14 +28,21 @@ export class AssetStore {
         await readFile(path.join(this.root, "assets.json"), "utf8"),
       );
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-        throw new Error("Повреждён реестр документов");
+        throw new Error(
+          this.t(
+            "Повреждён реестр документов",
+            "The document registry is corrupted",
+          ),
+        );
       for (const [id, name] of Object.entries(parsed)) {
         if (
           typeof name !== "string" ||
           path.basename(name) !== name ||
           !/^[\w.-]+$/.test(name)
         )
-          throw new Error("Некорректный путь ресурса");
+          throw new Error(
+            this.t("Некорректный путь ресурса", "Invalid document asset path"),
+          );
         this.entries[id] = name;
       }
     } catch (e) {
@@ -38,8 +52,14 @@ export class AssetStore {
   async ingest(source: string): Promise<string> {
     const ext = path.extname(source).toLowerCase();
     if (![".pdf", ".png", ".jpg", ".jpeg"].includes(ext))
-      throw new Error("Поддерживаются PDF, JPG и PNG");
-    if (!(await stat(source)).isFile()) throw new Error("Не выбран файл");
+      throw new Error(
+        this.t(
+          "Поддерживаются PDF, JPG и PNG",
+          "PDF, JPG and PNG are supported",
+        ),
+      );
+    if (!(await stat(source)).isFile())
+      throw new Error(this.t("Не выбран файл", "No file was selected"));
     const id = randomUUID();
     const name = `${id}${ext}`;
     await copyFile(source, path.join(this.root, name));
@@ -56,7 +76,9 @@ export class AssetStore {
   }
   get(id: string): string {
     if (!Object.hasOwn(this.entries, id))
-      throw new Error("Ресурс документа не найден");
+      throw new Error(
+        this.t("Ресурс документа не найден", "Document asset not found"),
+      );
     return path.join(this.root, this.entries[id]!);
   }
   has(id: string): boolean {

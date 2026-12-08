@@ -6,9 +6,9 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createTestData } from "./test-data";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import sharp from "sharp";
 
@@ -43,7 +43,7 @@ async function screenshot(page: Page, name: string) {
 test("real Electron imports, edits, exports and previews documents without scanning or printing", async () => {
   test.setTimeout(120000);
   await mkdir(output, { recursive: true });
-  const data = await mkdtemp(path.join(tmpdir(), "printer-ui-"));
+  const data = await createTestData("printer-ui-");
   const input = path.join(data, "План.png"),
     pdfPath = path.join(data, "Reference.pdf"),
     savedPdf = path.join(data, "Результат.pdf");
@@ -529,7 +529,7 @@ test("real Electron imports, edits, exports and previews documents without scann
 });
 
 test("restoring a scan slides a notification away without resizing the preview", async () => {
-  const data = await mkdtemp(path.join(tmpdir(), "printer-restored-toast-"));
+  const data = await createTestData("printer-restored-toast-");
   const file = path.join(data, "Страница.png");
   await sharp({
     create: { width: 80, height: 120, channels: 3, background: "white" },
@@ -593,7 +593,7 @@ test("restoring a scan slides a notification away without resizing the preview",
 });
 
 test("sidebar slides fully away while the titlebar toggle stays fixed at all window sizes", async () => {
-  const data = await mkdtemp(path.join(tmpdir(), "printer-navigation-"));
+  const data = await createTestData("printer-navigation-");
   const thumbnailFile = path.join(data, "Страница.png");
   await sharp({
     create: { width: 40, height: 60, channels: 3, background: "white" },

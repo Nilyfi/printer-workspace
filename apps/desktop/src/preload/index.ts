@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { PrinterBridge, AppEvent } from "@printer/contracts";
+import type { PrinterPreferencesBridge, PrinterUpdatesBridge } from "../shared/window-bridge";
+import type { UpdateState } from "../shared/update-contract";
 const methods = [
   "getState",
   "listDevices",
@@ -38,6 +40,23 @@ const bridge = {
   },
 };
 contextBridge.exposeInMainWorld("printer", bridge as unknown as PrinterBridge);
+const preferences: PrinterPreferencesBridge = {
+  getLanguage: () => ipcRenderer.invoke("printer:get-language"),
+  setLanguage: (language) => ipcRenderer.invoke("printer:set-language", language),
+};
+contextBridge.exposeInMainWorld("printerPreferences", preferences);
+const updates: PrinterUpdatesBridge = {
+  getState: () => ipcRenderer.invoke("printer:updates:get"),
+  check: () => ipcRenderer.invoke("printer:updates:check"),
+  download: () => ipcRenderer.invoke("printer:updates:download"),
+  install: () => ipcRenderer.invoke("printer:updates:install"),
+  subscribe(listener) {
+    const handler = (_event: Electron.IpcRendererEvent, state: UpdateState) => listener(state);
+    ipcRenderer.on("printer:updates:state", handler);
+    return () => { ipcRenderer.removeListener("printer:updates:state", handler); };
+  },
+};
+contextBridge.exposeInMainWorld("printerUpdates", updates);
 contextBridge.exposeInMainWorld("windowChrome", {
   setTheme: (theme: string) => ipcRenderer.send("printer:window-theme", theme),
 });

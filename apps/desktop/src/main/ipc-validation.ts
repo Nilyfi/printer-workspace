@@ -1,3 +1,4 @@
+import { localized, type Language } from "../shared/language";
 import { z } from "zod";
 const id = z.string().min(1).max(300);
 const point = z.object({ x: z.number().finite().min(0), y: z.number().finite().min(0) }).strict();
@@ -121,9 +122,13 @@ const schemas: Record<string, z.ZodType> = {
   continueDuplex: z.tuple([id]),
   abandonDuplex: z.tuple([id]),
 };
-export function validateCall(method: string, args: unknown): unknown[] {
-  if (!Object.hasOwn(schemas, method)) throw Error("Недоступная операция");
+export function validateCall(
+  method: string,
+  args: unknown,
+  language: Language = "ru",
+): unknown[] {
+  if (!Object.hasOwn(schemas, method)) throw Error(localized(language, "Недоступная операция", "Operation not available"));
   const result = schemas[method]!.safeParse(args);
-  if (!result.success) throw Error("Проверьте параметры операции");
+  if (!result.success) throw Error(localized(language, "Проверьте параметры операции", "Check the operation parameters"));
   return result.data as unknown[];
 }

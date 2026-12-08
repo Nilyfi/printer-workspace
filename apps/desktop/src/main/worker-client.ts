@@ -1,3 +1,5 @@
+import { localized, type Language } from "../shared/language";
+import { workerErrorMessage } from "./worker-messages";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 export class WorkerClient {
@@ -16,7 +18,11 @@ export class WorkerClient {
   constructor(
     private exe: string,
     private args: string[] = [],
+    private getLanguage: () => Language = () => "ru",
   ) {}
+  private t(russian: string, english: string): string {
+    return localized(this.getLanguage(), russian, english);
+  }
   private start(): ChildProcessWithoutNullStreams {
     if (this.child) return this.child;
     const child = spawn(this.exe, this.args, {
@@ -33,7 +39,14 @@ export class WorkerClient {
     child.stdout.on("data", (s: string) => {
       this.buffer += s;
       if (this.buffer.length > 1024 * 1024) {
-        this.failAll(new Error("Некорректный ответ службы устройства"));
+        this.failAll(
+          new Error(
+            this.t(
+              "Некорректный ответ службы устройства",
+              "Invalid response from the device service",
+            ),
+          ),
+        );
         child.kill();
         return;
       }
@@ -55,12 +68,30 @@ export class WorkerClient {
           this.pending.delete(msg.requestId);
           clearTimeout(item.timer);
           if (msg.error) {
-            const err = msg.error as { message?: string };
-            item.reject(new Error(err.message ?? "Ошибка службы устройства"));
+            const err = msg.error as { code?: string; message?: string };
+            const language = this.getLanguage();
+            item.reject(
+              new Error(
+                workerErrorMessage(
+                  language,
+                  err,
+                  localized(
+                    language,
+                    "Ошибка службы устройства",
+                    "Device service error",
+                  ),
+                ),
+              ),
+            );
           } else item.resolve(msg.result);
         } catch {
           this.failAll(
-            new Error("Не удалось прочитать ответ службы устройства"),
+            new Error(
+              this.t(
+                "Не удалось прочитать ответ службы устройства",
+                "Could not read the device service response",
+              ),
+            ),
           );
           child.kill();
         }
@@ -70,7 +101,12 @@ export class WorkerClient {
       if (this.child !== child) return;
       this.child = undefined;
       this.failAll(
-        new Error(`Не удалось запустить службу устройства: ${e.message}`),
+        new Error(
+          this.t(
+            `Не удалось запустить службу устройства: ${e.message}`,
+            `Could not start the device service: ${e.message}`,
+          ),
+        ),
       );
       for (const handler of this.handlers)
         handler({ version: 1, event: "workerClosed" });
@@ -80,7 +116,10 @@ export class WorkerClient {
       this.child = undefined;
       this.failAll(
         new Error(
-          "Процесс устройства завершился. Можно повторить подключение.",
+          this.t(
+            "Процесс устройства завершился. Можно повторить подключение.",
+            "The device service was closed. You can try reconnecting.",
+          ),
         ),
       );
       for (const handler of this.handlers)
@@ -97,7 +136,14 @@ export class WorkerClient {
       const requestId = randomUUID();
       const timer = setTimeout(() => {
         this.pending.delete(requestId);
-        reject(new Error("Истекло время ожидания устройства"));
+        reject(
+          new Error(
+            this.t(
+              "Истекло время ожидания устройства",
+              "The device did not respond in time",
+            ),
+          ),
+        );
       }, timeout);
       this.pending.set(requestId, {
         resolve: (v) => resolve(v as T),
@@ -107,7 +153,9 @@ export class WorkerClient {
       try {
         const text = JSON.stringify({ version: 1, requestId, method, params });
         if (text.length > 1024 * 1024)
-          throw new Error("Слишком большой запрос");
+          throw new Error(
+            this.t("Слишком большой запрос", "The request is too large"),
+          );
         this.start().stdin.write(text + "\n", (e) => {
           if (e) {
             const p = this.pending.get(requestId);
@@ -144,7 +192,14 @@ export class WorkerClient {
     const child = this.child;
     this.child = undefined;
     child?.kill();
-    this.failAll(new Error("Служба устройства остановлена"));
+    this.failAll(
+      new Error(
+        this.t(
+          "Служба устройства остановлена",
+          "The device service was stopped",
+        ),
+      ),
+    );
     for (const handler of this.handlers)
       handler({ version: 1, event: "workerClosed" });
   }

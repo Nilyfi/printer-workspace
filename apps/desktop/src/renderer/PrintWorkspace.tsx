@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Check,
@@ -42,6 +43,7 @@ export function PrintWorkspace({
   onSubmission: (submission: PrintSubmission | null) => void;
   openFileButton?: ReactNode;
 }) {
+  const { language, t } = useI18n();
   const preferredPrinter =
     devices.printers.find((p) => p.isDefault) ?? devices.printers[0];
   const [settings, setSettings] = useState<PrintSettings>(
@@ -88,8 +90,8 @@ export function PrintWorkspace({
   const pageLimit = workspace?.document.pages.length ?? 0;
   const rangeHint =
     pageLimit === 1
-      ? "В документе одна страница. Введите 1."
-      : `Введите номера от 1 до ${pageLimit}.${pageLimit >= 5 ? " Например, 1, 3–5." : ""}`;
+      ? t("В документе одна страница. Введите 1.")
+      : t("Введите номера от 1 до {limit}.{example}", { limit: pageLimit, example: pageLimit >= 5 ? t(" Например, 1, 3–5.") : "" });
   const rangeInvalid =
     !!pageLimit && settings.pageSelection.kind === "ranges" && !selectedPages;
   const copiesInvalid =
@@ -97,26 +99,26 @@ export function PrintWorkspace({
     (!Number.isInteger(settings.copies) ||
       settings.copies < 1 ||
       settings.copies > printer.capabilities.maxCopies);
-  const copiesHint = `Введите от 1 до ${printer?.capabilities.maxCopies} копий.`;
+  const copiesHint = t("Введите от 1 до {copies} копий.", { copies: printer?.capabilities.maxCopies ?? 1 });
   const validation = (() => {
     if (!workspace?.document.pages.length)
-      return "Откройте документ для печати.";
-    if (!printer) return "Выберите доступный принтер.";
+      return t("Откройте документ для печати.");
+    if (!printer) return t("Выберите доступный принтер.");
     if (copiesInvalid) return copiesHint;
     if (
       !printer.capabilities.paperSizes.some(
         (p) => p.id === settings.paperSizeId,
       )
     )
-      return "Выберите доступный размер бумаги.";
+      return t("Выберите доступный размер бумаги.");
     if (
       !printer.capabilities.paperTypes.some(
         (p) => p.id === settings.paperTypeId,
       )
     )
-      return "Выберите доступный тип бумаги.";
+      return t("Выберите доступный тип бумаги.");
     if (!selectedPages)
-      return rangeInvalid ? rangeHint : "Выберите исходную страницу.";
+      return rangeInvalid ? rangeHint : t("Выберите исходную страницу.");
     return "";
   })();
   useEffect(() => {
@@ -198,9 +200,9 @@ export function PrintWorkspace({
   const sourceName =
     workspace?.source.kind === "file"
       ? workspace.source.displayName
-      : "Сканированный документ";
+      : t("Сканированный документ");
   const submit = () =>
-    run("Отправка в очередь печати…", async () => {
+    run(t("Отправка в очередь печати…"), async () => {
       await bridge.updatePrintSettings(settings, workspace?.id);
       onSubmission(await bridge.submitPrint());
       inspector.close();
@@ -210,12 +212,12 @@ export function PrintWorkspace({
   if (!workspace) {
     return (
       <div className="workspace print-workspace stage-only">
-        <section className="print-stage" aria-label="Предпросмотр печати">
+        <section className="print-stage" aria-label={t("Предпросмотр печати")}>
           <div className="empty-state">
             <PaperIllustration icon={Printer} />
-            <h2>Что будем печатать?</h2>
+            <h2>{t("Что будем печатать?")}</h2>
             <p>
-              Выберите PDF, JPG или PNG. Можно открыть несколько файлов сразу.
+              {t("Выберите PDF, JPG или PNG. Можно открыть несколько файлов сразу.")}
             </p>
             {openFileButton}
           </div>
@@ -227,13 +229,13 @@ export function PrintWorkspace({
     <div
       className={`workspace print-workspace ${inspector.open ? "inspector-open" : ""}`}
     >
-      <section className="print-stage" aria-label="Предпросмотр печати">
+      <section className="print-stage" aria-label={t("Предпросмотр печати")}>
         <div className="document-toolbar">
           <div className="print-source">
             <FileText size={16} />
             <span title={sourceName}>{sourceName}</span>
             {workspace?.source.kind === "scan" && (
-              <small>Версия {workspace.source.revision}</small>
+              <small>{t("Версия ")}{workspace.source.revision}</small>
             )}
           </div>
           <div className="toolbar-group">
@@ -241,26 +243,26 @@ export function PrintWorkspace({
               className="preview-status"
               role="status"
               aria-label={
-                previewUpdating ? "Обновление предпросмотра" : undefined
+                previewUpdating ? t("Обновление предпросмотра") : undefined
               }
             >
               {previewUpdating && <LoaderCircle className="spin" size={15} />}
             </span>
             <Button
               icon={RefreshCw}
-              aria-label="Обновить предпросмотр печати"
+              aria-label={t("Обновить предпросмотр печати")}
               disabled={!workspace || busy || !!submission}
               onClick={() => setPreviewVersion((current) => current + 1)}
             />
             <Button
               icon={Settings2}
               className="inspector-toggle"
-              aria-label="Параметры печати"
+              aria-label={t("Параметры печати")}
               aria-controls="print-settings"
               aria-expanded={inspector.open}
               onClick={inspector.show}
             >
-              Параметры
+              {t("Параметры")}
             </Button>
           </div>
         </div>
@@ -280,15 +282,14 @@ export function PrintWorkspace({
               <FileText size={32} />
               <p>
                 {validation
-                  ? "Проверьте параметры печати"
+                  ? t("Проверьте параметры печати")
                   : previewError
-                    ? "Предпросмотр недоступен"
-                    : "Подготовка листов…"}
+                    ? t("Предпросмотр недоступен")
+                    : t("Подготовка листов…")}
               </p>
               <span>
                 {validation ||
-                  previewError ||
-                  "Ваш документ остаётся открытым."}
+                  t(previewError || "Ваш документ остаётся открытым.")}
               </span>
             </div>
           )}
@@ -328,16 +329,16 @@ export function PrintWorkspace({
               <h2>
                 {submission.status === "awaiting-reload"
                   ? continuationFailed
-                    ? "Второй проход не подтверждён"
-                    : "Переложите напечатанные листы"
-                  : "Задание отправлено в очередь"}
+                    ? t("Второй проход не подтверждён")
+                    : t("Переложите напечатанные листы")
+                  : t("Задание отправлено в очередь")}
               </h2>
               <p>
                 {submission.status === "awaiting-reload"
                   ? continuationFailed
-                    ? "Не отправляйте обороты повторно, пока не проверите очередь и бумагу. Можно закрыть задание и вернуться к параметрам."
-                    : submission.instruction
-                  : "Проверьте результат на принтере. Передача задания в Windows ещё не означает, что все листы напечатаны."}
+                    ? t("Не отправляйте обороты повторно, пока не проверите очередь и бумагу. Можно закрыть задание и вернуться к параметрам.")
+                    : (submission.instructionTranslations?.[language] ?? submission.instruction)
+                  : t("Проверьте результат на принтере. Передача задания в Windows ещё не означает, что все листы напечатаны.")}
               </p>
               {submission.status === "awaiting-reload" ? (
                 <div className="duplex-actions">
@@ -345,7 +346,7 @@ export function PrintWorkspace({
                     className="primary"
                     disabled={busy || continuationFailed}
                     onClick={() =>
-                      void run("Печать оборотной стороны…", async () => {
+                      void run(t("Печать оборотной стороны…"), async () => {
                         try {
                           onSubmission(
                             await bridge.continueDuplex(submission.id),
@@ -357,27 +358,26 @@ export function PrintWorkspace({
                       })
                     }
                   >
-                    Листы переложены — продолжить
+                    {t("Листы переложены — продолжить")}
                   </Button>
                   <Button
                     disabled={busy}
                     onClick={() =>
-                      void run("Завершение задания…", async () => {
+                      void run(t("Завершение задания…"), async () => {
                         await bridge.abandonDuplex(submission.id);
                         onSubmission(null);
                       })
                     }
                   >
-                    Закрыть задание
+                    {t("Закрыть задание")}
                   </Button>
                   <p>
-                    Закрытие мастера не отменяет уже отправленные в Windows
-                    задания.
+                    {t("Закрытие мастера не отменяет уже отправленные в Windows задания.")}
                   </p>
                 </div>
               ) : (
                 <Button onClick={() => onSubmission(null)}>
-                  Вернуться к параметрам
+                  {t("Вернуться к параметрам")}
                 </Button>
               )}
             </div>
@@ -389,25 +389,25 @@ export function PrintWorkspace({
         ref={inspector.panel}
         onKeyDown={inspector.onKeyDown}
         className="inspector print-inspector"
-        aria-label="Параметры печати"
+        aria-label={t("Параметры печати")}
       >
         <div className="inspector-heading">
-          <h2>Параметры печати</h2>
+          <h2>{t("Параметры печати")}</h2>
           <Button
             icon={X}
             className="inspector-toggle"
-            aria-label="Закрыть параметры печати"
+            aria-label={t("Закрыть параметры печати")}
             onClick={inspector.close}
           />
         </div>
         <fieldset className="fields" disabled={disabled}>
-          <Field label="Принтер">
+          <Field label={t("Принтер")}>
             <select
               value={settings.printerId}
               onChange={(event) => changePrinter(event.target.value)}
             >
               {!devices.printers.length && (
-                <option value="">Принтер не найден</option>
+                <option value="">{t("Принтер не найден")}</option>
               )}
               {devices.printers.map((device) => (
                 <option value={device.id} key={device.id}>
@@ -417,7 +417,7 @@ export function PrintWorkspace({
             </select>
           </Field>
           <div className="form-grid">
-            <Field label="Ориентация">
+            <Field label={t("Ориентация")}>
               <select
                 value={settings.orientation}
                 onChange={(event) =>
@@ -427,11 +427,11 @@ export function PrintWorkspace({
                   )
                 }
               >
-                <option value="portrait">Книжная</option>
-                <option value="landscape">Альбомная</option>
+                <option value="portrait">{t("Книжная")}</option>
+                <option value="landscape">{t("Альбомная")}</option>
               </select>
             </Field>
-            <Field label="Копии">
+            <Field label={t("Копии")}>
               <input
                 type="number"
                 min="1"
@@ -453,7 +453,7 @@ export function PrintWorkspace({
               {copiesHint}
             </p>
           )}
-          <Field label="Страницы">
+          <Field label={t("Страницы")}>
             <select
               value={settings.pageSelection.kind}
               onChange={(event) =>
@@ -473,14 +473,14 @@ export function PrintWorkspace({
                 )
               }
             >
-              <option value="all">Все страницы</option>
-              <option value="current">Текущая страница</option>
-              <option value="ranges">Диапазон</option>
+              <option value="all">{t("Все страницы")}</option>
+              <option value="current">{t("Текущая страница")}</option>
+              <option value="ranges">{t("Диапазон")}</option>
             </select>
           </Field>
           {settings.pageSelection.kind === "ranges" && (
             <div className="range-field">
-              <Field label="Диапазон страниц">
+              <Field label={t("Диапазон страниц")}>
                 <input
                   placeholder={pageLimit >= 5 ? "1, 3–5" : "1"}
                   value={settings.pageSelection.value}
@@ -505,7 +505,7 @@ export function PrintWorkspace({
             </div>
           )}
           {settings.pageSelection.kind === "current" && (
-            <Field label="Текущая исходная страница">
+            <Field label={t("Текущая исходная страница")}>
               <select
                 value={settings.pageSelection.pageId}
                 onChange={(event) =>
@@ -517,39 +517,39 @@ export function PrintWorkspace({
               >
                 {workspace?.document.pages.map((page, index) => (
                   <option key={page.id} value={page.id}>
-                    Страница {index + 1}
+                    {t("Страница ")}{index + 1}
                   </option>
                 ))}
               </select>
             </Field>
           )}
-          <Field label="Цвет">
+          <Field label={t("Цвет")}>
             <select
               value={settings.color}
               onChange={(event) =>
                 update("color", event.target.value as PrintSettings["color"])
               }
             >
-              <option value="mono">Чёрно-белая печать</option>
+              <option value="mono">{t("Чёрно-белая печать")}</option>
               <option value="color" disabled={!printer?.capabilities.color}>
-                Цветная печать
+                {t("Цветная печать")}
               </option>
             </select>
           </Field>
-          <Field label="Стороны">
+          <Field label={t("Стороны")}>
             <select
               value={settings.sides}
               onChange={(event) =>
                 update("sides", event.target.value as PrintSettings["sides"])
               }
             >
-              <option value="simplex">Односторонняя</option>
-              <option value="manual-duplex">Двусторонняя вручную</option>
+              <option value="simplex">{t("Односторонняя")}</option>
+              <option value="manual-duplex">{t("Двусторонняя вручную")}</option>
             </select>
           </Field>
           {settings.sides === "manual-duplex" && (
             <>
-              <Field label="Разворот">
+              <Field label={t("Разворот")}>
                 <select
                   value={settings.binding}
                   onChange={(event) =>
@@ -559,17 +559,16 @@ export function PrintWorkspace({
                     )
                   }
                 >
-                  <option value="long">По длинному краю · книга</option>
-                  <option value="short">По короткому краю · блокнот</option>
+                  <option value="long">{t("По длинному краю · книга")}</option>
+                  <option value="short">{t("По короткому краю · блокнот")}</option>
                 </select>
               </Field>
               <div className="info-note">
-                Два прохода с перекладкой стопки. Для печати требуется
-                проверенная настройка переворота этого принтера.
+                {t("Два прохода с перекладкой стопки. Для печати требуется проверенная настройка переворота этого принтера.")}
               </div>
             </>
           )}
-          <Field label="Масштаб">
+          <Field label={t("Масштаб")}>
             <select
               value={settings.scale}
               disabled={settings.pagesPerSide > 1}
@@ -579,14 +578,14 @@ export function PrintWorkspace({
                 update("scale", event.target.value as PrintSettings["scale"]);
               }}
             >
-              <option value="fit">Вписать в область печати</option>
-              <option value="actual">100% · исходный размер</option>
+              <option value="fit">{t("Вписать в область печати")}</option>
+              <option value="actual">{t("100% · исходный размер")}</option>
             </select>
           </Field>
           <details className="advanced-options">
-            <summary>Дополнительные параметры</summary>
+            <summary>{t("Дополнительные параметры")}</summary>
             <div className="fields">
-              <Field label="Страниц на стороне">
+              <Field label={t("Страниц на стороне")}>
                 <select
                   value={settings.pagesPerSide}
                   onChange={(event) => changeNup(Number(event.target.value))}
@@ -599,9 +598,9 @@ export function PrintWorkspace({
                 </select>
               </Field>
               {settings.pagesPerSide > 1 && (
-                <p className="muted">Страницы вписываются в ячейки листа.</p>
+                <p className="muted">{t("Страницы вписываются в ячейки листа.")}</p>
               )}
-              <Field label="Размер бумаги">
+              <Field label={t("Размер бумаги")}>
                 <select
                   value={settings.paperSizeId}
                   onChange={(event) =>
@@ -609,16 +608,16 @@ export function PrintWorkspace({
                   }
                 >
                   {!printer?.capabilities.paperSizes.length && (
-                    <option value="">Нет доступных размеров</option>
+                    <option value="">{t("Нет доступных размеров")}</option>
                   )}
                   {printer?.capabilities.paperSizes.map((size) => (
                     <option key={size.id} value={size.id}>
-                      {size.name} · {size.widthMm} × {size.heightMm} мм
+                      {size.name} · {size.widthMm} × {size.heightMm} {t("мм")}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label="Тип бумаги">
+              <Field label={t("Тип бумаги")}>
                 <select
                   value={settings.paperTypeId}
                   onChange={(event) =>
@@ -626,7 +625,7 @@ export function PrintWorkspace({
                   }
                 >
                   {!printer?.capabilities.paperTypes.length && (
-                    <option value="">Нет доступных типов</option>
+                    <option value="">{t("Нет доступных типов")}</option>
                   )}
                   {printer?.capabilities.paperTypes.map((type) => (
                     <option key={type.id} value={type.id}>
@@ -641,7 +640,7 @@ export function PrintWorkspace({
                   checked={settings.collate}
                   onChange={(event) => update("collate", event.target.checked)}
                 />
-                Разобрать по копиям
+                {t("Разобрать по копиям")}
               </label>
             </div>
           </details>
@@ -660,17 +659,17 @@ export function PrintWorkspace({
             }
             onClick={() => void submit()}
           >
-            {busy ? "Выполняется…" : "Печатать"}
+            {busy ? t("Выполняется…") : t("Печатать")}
           </Button>
           {!devices.printers.length && (
             <Button
               icon={RefreshCw}
               disabled={busy}
               onClick={() =>
-                void run("Поиск принтеров…", () => bridge.listDevices())
+                void run(t("Поиск принтеров…"), () => bridge.listDevices())
               }
             >
-              Найти принтер
+              {t("Найти принтер")}
             </Button>
           )}
         </div>

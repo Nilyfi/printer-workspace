@@ -1,10 +1,14 @@
+import { localized, type Language } from "../shared/language";
 import type { DocumentSession } from "@printer/contracts";
 import { mkdir, writeFile, readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 export class RecoveryStore {
   private writes: Promise<void> = Promise.resolve();
-  constructor(private root: string) {}
+  constructor(
+    private root: string,
+    private getLanguage: () => Language = () => "ru",
+  ) {}
   async save(session: DocumentSession): Promise<void> {
     const bytes = JSON.stringify(session);
     const next = this.writes
@@ -30,7 +34,13 @@ export class RecoveryStore {
         !Array.isArray(data.pages) ||
         !Array.isArray(data.history)
       )
-        throw Error("Повреждён черновик. Исходные страницы сохранены.");
+        throw Error(
+          localized(
+            this.getLanguage(),
+            "Повреждён черновик. Исходные страницы сохранены.",
+            "The draft is corrupted. The original pages are still saved.",
+          ),
+        );
       return data;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;

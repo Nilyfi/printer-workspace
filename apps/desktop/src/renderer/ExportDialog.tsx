@@ -1,3 +1,5 @@
+import { quantityLabel, useI18n } from "./i18n";
+import type { Language } from "../shared/language";
 import { useState } from "react";
 import { AlertCircle, FileImage, FileText, Files, Save } from "lucide-react";
 import {
@@ -8,10 +10,8 @@ import {
 import { resolvePrintSelection } from "@printer/document-core";
 import { Button, ChoiceOption, Field, Modal } from "./components";
 
-const plurals = new Intl.PluralRules("ru");
-export function fileCountLabel(count: number) {
-  const form = plurals.select(count);
-  return `${count} ${form === "one" ? "файл" : form === "few" ? "файла" : "файлов"}`;
+export function fileCountLabel(count: number, language: Language = "ru") {
+  return quantityLabel(language, count, ["файл", "файла", "файлов"]);
 }
 
 type ExportFormProps = {
@@ -25,9 +25,10 @@ export function ExportDialog({
   open,
   ...props
 }: ExportFormProps & { open: boolean }) {
+  const { t } = useI18n();
   return (
     <Modal
-      title="Сохранить документ"
+      title={t("Сохранить документ")}
       open={open}
       onClose={props.busy ? undefined : props.close}
     >
@@ -36,6 +37,7 @@ export function ExportDialog({
   );
 }
 function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
+  const { language, t } = useI18n();
   const [format, setFormat] = useState(DEFAULT_EXPORT.format);
   const [compression, setCompression] = useState(DEFAULT_EXPORT.compression);
   const [scope, setScope] = useState<"all" | "selected" | "ranges">("all");
@@ -64,13 +66,13 @@ function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
     <>
       <fieldset className="export-options" disabled={busy}>
         <fieldset className="choice-field">
-          <legend>Формат</legend>
+          <legend>{t("Формат")}</legend>
           <div className="choice-grid format-options">
             <ChoiceOption
               group="export-format"
               value="pdf"
               label="PDF"
-              description="Документ"
+              description={t("Документ")}
               icon={FileText}
               checked={format === "pdf"}
               onSelect={() => setFormat("pdf")}
@@ -79,7 +81,7 @@ function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
               group="export-format"
               value="jpg"
               label="JPG"
-              description="Изображение"
+              description={t("Изображение")}
               icon={FileImage}
               checked={format === "jpg"}
               onSelect={() => setFormat("jpg")}
@@ -87,35 +89,35 @@ function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
           </div>
         </fieldset>
         <div className="form-grid">
-          <Field label="Страницы">
+          <Field label={t("Страницы")}>
             <select
               value={scope}
               onChange={(event) => setScope(event.target.value as typeof scope)}
             >
-              <option value="all">Все страницы · {total}</option>
+              <option value="all">{t("Все страницы · ")}{total}</option>
               <option value="selected" disabled={!current}>
-                Текущая · {selectedIndex + 1}
+                {t("Текущая · ")}{selectedIndex + 1}
               </option>
-              <option value="ranges">Указать диапазон</option>
+              <option value="ranges">{t("Указать диапазон")}</option>
             </select>
           </Field>
-          <Field label="Сжатие">
+          <Field label={t("Сжатие")}>
             <select
               value={compression}
               onChange={(event) =>
                 setCompression(event.target.value as typeof compression)
               }
             >
-              <option value="none">Нет</option>
-              <option value="low">Низкое</option>
-              <option value="medium">Среднее</option>
-              <option value="high">Высокое</option>
+              <option value="none">{t("Нет")}</option>
+              <option value="low">{t("Низкое")}</option>
+              <option value="medium">{t("Среднее")}</option>
+              <option value="high">{t("Высокое")}</option>
             </select>
           </Field>
         </div>
         {scope === "ranges" && (
           <div className="range-field">
-            <Field label="Диапазон страниц">
+            <Field label={t("Диапазон страниц")}>
               <input
                 value={range}
                 onChange={(event) => setRange(event.target.value)}
@@ -131,8 +133,8 @@ function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
               className={`field-hint ${invalidRange ? "field-error" : ""}`}
             >
               {invalidRange
-                ? `Проверьте диапазон. Доступны страницы от 1 до ${total}.`
-                : "Отдельные номера пишите через запятую, диапазоны — через тире."}
+                ? t("Проверьте диапазон. Доступны страницы от 1 до {total}.", { total })
+                : t("Отдельные номера пишите через запятую, диапазоны — через тире.")}
             </span>
           </div>
         )}
@@ -143,12 +145,12 @@ function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
               checked={split}
               onChange={(event) => setSplit(event.target.checked)}
             />
-            Каждая страница отдельным PDF
+            {t("Каждая страница отдельным PDF")}
           </label>
         )}
         {format === "jpg" && compression === "none" && (
           <p className="field-hint">
-            JPG сохраняется с максимальным качеством, с потерями.
+            {t("JPG сохраняется с максимальным качеством, с потерями.")}
           </p>
         )}
       </fieldset>
@@ -156,17 +158,17 @@ function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
         <div
           className="export-summary"
           role="status"
-          aria-label="Результат экспорта"
+          aria-label={t("Результат экспорта")}
         >
           <Files size={20} aria-hidden="true" />
           <div>
             <strong>
-              {fileCountLabel(files)} {format.toUpperCase()} · {count} стр.
+              {fileCountLabel(files, language)} {format.toUpperCase()} · {count} {t("стр.")}
             </strong>
             <span>
               {files === 1
-                ? "Имя файла и папку вы выберете в окне Windows."
-                : `Имена файлов от Скан-001.${format} до Скан-${String(files).padStart(3, "0")}.${format}`}
+                ? t("Имя файла и папку вы выберете в окне Windows.")
+                : t("Имена файлов от Скан-001.{format} до Скан-{last}.{format}", { format, last: String(files).padStart(3, "0") })}
             </span>
           </div>
         </div>
@@ -179,7 +181,7 @@ function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
       )}
       <div className="dialog-actions">
         <Button onClick={close} disabled={busy}>
-          Отмена
+          {t("Отмена")}
         </Button>
         <Button
           icon={Save}
@@ -195,10 +197,10 @@ function ExportForm({ session, busy, error, close, save }: ExportFormProps) {
           }
         >
           {busy
-            ? "Сохранение…"
+            ? t("Сохранение…")
             : files > 1
-              ? "Выбрать папку и сохранить"
-              : "Выбрать место и сохранить"}
+              ? t("Выбрать папку и сохранить")
+              : t("Выбрать место и сохранить")}
         </Button>
       </div>
     </>

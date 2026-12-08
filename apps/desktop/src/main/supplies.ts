@@ -1,3 +1,5 @@
+import type { Language } from "../shared/language";
+import { workerStatus } from "./worker-messages";
 import { z } from "zod";
 import type { CartridgeColor, PrinterSupplies } from "@printer/contracts";
 import type { WorkerClient } from "./worker-client";
@@ -37,20 +39,30 @@ export class SuppliesReader {
     { value: PrinterSupplies; expires: number }
   >();
   private pending = new Map<string, Promise<PrinterSupplies>>();
-  constructor(private worker: Pick<WorkerClient, "call">) {}
+  constructor(
+    private worker: Pick<WorkerClient, "call">,
+    private getLanguage: () => Language = () => "ru",
+  ) {}
+
+  private localize(value: PrinterSupplies): PrinterSupplies {
+    const result = structuredClone(value);
+    if (result.message)
+      result.message = workerStatus(this.getLanguage(), result.message);
+    return result;
+  }
 
   async read(printerId: string, refresh = false): Promise<PrinterSupplies> {
     const pending = this.pending.get(printerId);
-    if (pending) return structuredClone(await pending);
+    if (pending) return this.localize(await pending);
     const cached = this.cache.get(printerId);
     if (!refresh && cached && cached.expires > Date.now())
-      return structuredClone(cached.value);
+      return this.localize(cached.value);
     const request = this.query(printerId);
     this.pending.set(printerId, request);
     try {
       const value = await request;
       this.cache.set(printerId, { value, expires: Date.now() + 30000 });
-      return structuredClone(value);
+      return this.localize(value);
     } finally {
       this.pending.delete(printerId);
     }

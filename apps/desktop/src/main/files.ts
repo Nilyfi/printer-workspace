@@ -1,3 +1,4 @@
+import { localized, type Language } from "../shared/language";
 import {
   mkdir,
   stat,
@@ -22,7 +23,10 @@ export class PartialExportError extends Error {
 export async function writeOutputSet(
   outputs: OutputEntry[],
   overwrite: boolean,
+  language: Language = "ru",
 ): Promise<string[]> {
+  const t = (russian: string, english: string) =>
+    localized(language, russian, english);
   const staged: {
     temp: string;
     target: string;
@@ -37,7 +41,10 @@ export async function writeOutputSet(
         previous = { size: s.size, mtimeMs: s.mtimeMs };
         if (!overwrite)
           throw Error(
-            "Файл уже существует. Выберите другое имя или подтвердите замену.",
+            t(
+              "Файл уже существует. Выберите другое имя или подтвердите замену.",
+              "The file already exists. Choose another name or confirm the replacement.",
+            ),
           );
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
@@ -49,7 +56,8 @@ export async function writeOutputSet(
       );
       staged.push({ temp, target: out.path, previous });
       const bytes = await out.prepare();
-      if (!bytes.byteLength) throw Error("Получен пустой документ");
+      if (!bytes.byteLength)
+        throw Error(t("Получен пустой документ", "The document is empty"));
       await writeFile(temp, bytes, { flag: "wx" });
     }
     for (const item of staged) {
@@ -60,7 +68,10 @@ export async function writeOutputSet(
           current.mtimeMs !== item.previous.mtimeMs
         )
           throw Error(
-            "Файл изменился во время сохранения. Повторите выбор имени.",
+            t(
+              "Файл изменился во время сохранения. Повторите выбор имени.",
+              "The file changed while saving. Select the file name again.",
+            ),
           );
         await rename(item.temp, item.target);
       } else {
@@ -69,7 +80,12 @@ export async function writeOutputSet(
           await unlink(item.temp);
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code === "EEXIST")
-            throw Error("Файл уже существует. Повторите выбор имени.");
+            throw Error(
+              t(
+                "Файл уже существует. Повторите выбор имени.",
+                "The file already exists. Select the file name again.",
+              ),
+            );
           if (
             !["ENOTSUP", "EPERM", "EXDEV", "EINVAL"].includes(
               (e as NodeJS.ErrnoException).code ?? "",

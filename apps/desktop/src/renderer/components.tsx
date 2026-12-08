@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { X, type LucideIcon } from "lucide-react";
@@ -117,6 +118,7 @@ export function Modal({
   className?: string;
   sectionTitle?: string;
 }) {
+  const { t } = useI18n();
   return (
     <Dialog.Root
       open={open}
@@ -143,8 +145,8 @@ export function Modal({
               <Dialog.Close
                 className="button icon-button"
                 disabled={!onClose}
-                aria-label={`Закрыть: ${title}`}
-                title={`Закрыть: ${title}`}
+                aria-label={t("Закрыть: {title}", { title })}
+                title={t("Закрыть: {title}", { title })}
               >
                 <X size={16} aria-hidden="true" />
               </Dialog.Close>

@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FileWarning } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -19,6 +20,7 @@ export function PdfPreview({
   renderedPage?: number;
   onLoadingChange?: (loading: boolean) => void;
 }) {
+  const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [zoomPixelWidth, setZoomPixelWidth] = useState(0);
@@ -158,13 +160,13 @@ export function PdfPreview({
         ref={viewportRef}
         tabIndex={fitWidth ? 0 : undefined}
         role={fitWidth ? "region" : undefined}
-        aria-label={fitWidth ? "Увеличенный лист" : undefined}
+        aria-label={fitWidth ? t("Увеличенный лист") : undefined}
       >
         {error && (
           <div className="empty-small" role="alert">
             <FileWarning size={28} />
-            <p>Не удалось показать лист.</p>
-            <span>Обновите предпросмотр и попробуйте ещё раз.</span>
+            <p>{t("Не удалось показать лист.")}</p>
+            <span>{t("Обновите предпросмотр и попробуйте ещё раз.")}</span>
           </div>
         )}
         <canvas
@@ -173,7 +175,7 @@ export function PdfPreview({
           aria-hidden={error || !renderedSheet}
           aria-label={
             renderedSheet
-              ? `${duplex ? "Сторона" : "Лист"} печати ${renderedSheet.page} из ${renderedSheet.pageCount}`
+              ? t("{unit} печати {page} из {total}", { unit: duplex ? t("Сторона") : t("Лист"), page: renderedSheet.page, total: renderedSheet.pageCount })
               : undefined
           }
           style={{ display: !error && renderedSheet ? "block" : "none" }}

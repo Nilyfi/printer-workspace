@@ -169,6 +169,7 @@ export type ReloadProfile = {
   reverseBacks: boolean;
   backRotation: Rotation;
   instruction: string;
+  instructionEn?: string;
 };
 export type PhysicalSheet = { front: PrintSide; back?: PrintSide };
 export type DuplexPlan = {
@@ -191,6 +192,7 @@ export type PrintSubmission = {
   status: "submitted" | "awaiting-reload";
   jobIds: number[];
   instruction?: string;
+  instructionTranslations?: { ru: string; en: string };
 };
 export type AppState = {
   scanSession: DocumentSession;

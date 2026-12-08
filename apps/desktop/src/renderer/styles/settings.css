@@ -122,3 +122,26 @@
 .settings-panel .cartridge-section {
   margin: 22px 0 0;
 }
+
+.settings-language {
+  margin-top: 22px;
+}
+.settings-language select {
+  min-width: 180px;
+}
+
+.update-setting {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.update-setting p {
+  margin: 0;
+}
+.update-setting progress {
+  width: min(100%, 300px);
+  accent-color: var(--accent);
+}
+.update-actions:empty {
+  display: none;
+}

@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import type {
@@ -25,6 +26,7 @@ export function CartridgeLevels({
   printers: PrinterInfo[];
   preferredPrinterId?: string;
 }) {
+  const { language, t } = useI18n();
   const [selection, setSelection] = useState("");
   const printerId = printers.some((p) => p.id === selection)
     ? selection
@@ -83,33 +85,33 @@ export function CartridgeLevels({
       clearInterval(interval);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [read]);
+  }, [language, read]);
 
   const current = result?.printerId === printerId ? result : null;
   return (
     <section
       className="cartridge-section"
-      aria-label="Уровни картриджей"
+      aria-label={t("Уровни картриджей")}
       aria-busy={loading}
     >
       <div className="cartridge-heading">
-        <h3>Картриджи</h3>
+        <h3>{t("Картриджи")}</h3>
         <Button
           icon={loading ? LoaderCircle : RefreshCw}
           className={
             loading ? "cartridge-refresh loading" : "cartridge-refresh"
           }
-          aria-label="Обновить уровни картриджей"
-          title="Обновить уровни картриджей"
+          aria-label={t("Обновить уровни картриджей")}
+          title={t("Обновить уровни картриджей")}
           disabled={loading || !printerId}
           onClick={() => void read(true)}
         />
       </div>
       {!printerId ? (
-        <p className="muted">Принтеры не найдены.</p>
+        <p className="muted">{t("Принтеры не найдены.")}</p>
       ) : (
         <>
-          <Field label="Принтер для картриджей">
+          <Field label={t("Принтер для картриджей")}>
             <select
               value={printerId}
               onChange={(e) => setSelection(e.target.value)}
@@ -133,9 +135,9 @@ export function CartridgeLevels({
               return (
                 <div className={`cartridge cartridge-${color}`} key={color}>
                   <div className="cartridge-label">
-                    <span>{label}</span>
+                    <span>{t(label)}</span>
                     <strong>
-                      {level === null ? "Нет данных" : `${Math.round(level)}%`}
+                      {level === null ? t("Нет данных") : `${Math.round(level)}%`}
                     </strong>
                   </div>
                   {level === null ? (
@@ -147,7 +149,7 @@ export function CartridgeLevels({
                     <div
                       className="cartridge-track"
                       role="meter"
-                      aria-label={label}
+                      aria-label={t(label)}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={level}
@@ -164,18 +166,18 @@ export function CartridgeLevels({
           </div>
           {loading && (
             <p className="cartridge-caption" role="status">
-              Чтение уровней…
+              {t("Чтение уровней…")}
             </p>
           )}
           {(failure || current?.message) && (
             <p className="cartridge-caption" role="status">
-              {failure || current?.message}
+              {t(failure || current?.message || "")}
             </p>
           )}
           {!loading && current?.status === "ok" && (
             <p className="cartridge-caption">
-              Обновлено{" "}
-              {new Date(current.checkedAt).toLocaleTimeString("ru-RU", {
+              {t("Обновлено")}{" "}
+              {new Date(current.checkedAt).toLocaleTimeString(language === "ru" ? "ru-RU" : "en-US", {
                 hour: "2-digit",
                 minute: "2-digit",
               })}

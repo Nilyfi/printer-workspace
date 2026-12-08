@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CircleCheck,
+  Download,
   FilePlus2,
   FolderOpen,
   LoaderCircle,
@@ -25,6 +26,9 @@ import { ScanWorkspace } from "./ScanWorkspace";
 import { PrintWorkspace } from "./PrintWorkspace";
 import { RecoveryNotice } from "./RecoveryNotice";
 import { SettingsDialog, type Theme } from "./SettingsDialog";
+import { LanguageProvider, useI18n } from "./i18n";
+import { useAppUpdates } from "./useAppUpdates";
+import { localized } from "../shared/language";
 
 export type RunAction = (
   label: string,
@@ -43,6 +47,20 @@ function readableError(error: unknown): string {
 }
 
 export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
+  return (
+    <LanguageProvider>
+      <AppContent bridge={bridge} />
+    </LanguageProvider>
+  );
+}
+
+function AppContent({ bridge }: { bridge: PrinterBridge }) {
+  const { language, t } = useI18n();
+  const updates = useAppUpdates();
+  const updatePhase = updates.state?.phase;
+  const showUpdateShortcut =
+    updatePhase === "available" || updatePhase === "downloading" || updatePhase === "ready";
+  const updateLabel = localized(language, "Обновление приложения", "App update");
   const [state, setState] = useState<AppState | null>(null);
   const [section, setSection] = useState<"scan" | "print">("scan");
   const [navigationCollapsed, setNavigationCollapsed] = useState(
@@ -52,7 +70,7 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
   const [message, setMessage] = useState(""),
     [error, setError] = useState("");
   const [recoveryWarning, setRecoveryWarning] = useState("");
-  const [dialog, setDialog] = useState<"save" | "settings" | null>(null);
+  const [dialog, setDialog] = useState<"save" | "settings" | "updates" | null>(null);
   const [receipt, setReceipt] = useState<{
     sessionId: string;
     files: string[];
@@ -158,14 +176,14 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
         }
         return;
       }
-      await run("Сохранение изменений…", async () => {
+      await run(t("Сохранение изменений…"), async () => {
         const scanSession = await bridge.applyCommand(value);
         setState((previous) =>
           previous ? { ...previous, scanSession } : previous,
         );
       });
     },
-    [run, bridge],
+    [run, bridge, t],
   );
   const busy = !!operation || !!state?.busy;
   const sourceLocked = submission?.status === "awaiting-reload";
@@ -173,11 +191,15 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
     if (!state || busy) return;
     const sessionId = state.scanSession.id;
     let files: string[] | undefined;
-    await run("Сохранение документа…", async () => {
+    await run(t("Сохранение документа…"), async () => {
       const result = await bridge.saveDocument(options);
       if (result.status === "partial") {
         throw Error(
-          `Сохранено ${result.files.length} из ${options.pages === "all" ? state.scanSession.pages.length : options.pages.length} файлов. ${result.error ?? "Проверьте выбранную папку."}`,
+          t("Сохранено {saved} из {total} файлов. {reason}", {
+            saved: result.files.length,
+            total: options.pages === "all" ? state.scanSession.pages.length : options.pages.length,
+            reason: result.error ?? t("Проверьте выбранную папку."),
+          }),
         );
       }
       if (result.status === "saved") files = result.files;
@@ -193,13 +215,13 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
     pages.length > 0 &&
     state.scanSession.exportedRevision !== state.scanSession.revision;
   const printFromScan = () =>
-    run("Подготовка к печати…", async () => {
+    run(t("Подготовка к печати…"), async () => {
       await bridge.createPrintFromScan();
       setSubmission(null);
       setSection("print");
     });
   const openPrint = () =>
-    run("Открытие документа…", async () => {
+    run(t("Открытие документа…"), async () => {
       const next = await bridge.openPrintFiles();
       if (next) setSubmission(null);
     });
@@ -210,7 +232,7 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
       disabled={busy || sourceLocked}
       onClick={() => void openPrint()}
     >
-      Открыть PDF или изображение
+      {t("Открыть PDF или изображение")}
     </Button>
   );
   return (
@@ -222,10 +244,10 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
           icon={navigationCollapsed ? PanelLeftOpen : PanelLeftClose}
           className="navigation-toggle"
           aria-label={
-            navigationCollapsed ? "Развернуть навигацию" : "Свернуть навигацию"
+            navigationCollapsed ? t("Развернуть навигацию") : t("Свернуть навигацию")
           }
           title={
-            navigationCollapsed ? "Развернуть навигацию" : "Свернуть навигацию"
+            navigationCollapsed ? t("Развернуть навигацию") : t("Свернуть навигацию")
           }
           aria-expanded={!navigationCollapsed}
           aria-controls="workspace-navigation"
@@ -235,9 +257,9 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
           <span className="brand-mark">
             <Printer size={18} />
           </span>
-          <strong>Принтер</strong>
+          <strong>{t("Принтер")}</strong>
           {section === "scan" && dirty && (
-            <span className="dirty-dot" title="Есть несохранённые изменения" />
+            <span className="dirty-dot" title={t("Есть несохранённые изменения")} />
           )}
         </div>
       </header>
@@ -248,29 +270,39 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
             aria-hidden={navigationCollapsed}
             id="workspace-navigation"
             className="navigation"
-            aria-label="Разделы приложения"
+            aria-label={t("Разделы приложения")}
           >
             <Button
               icon={ScanLine}
-              title="Сканирование"
-              aria-label="Сканирование"
+              title={t("Сканирование")}
+              aria-label={t("Сканирование")}
               aria-current={section === "scan" ? "page" : undefined}
               onClick={() => setSection("scan")}
             >
-              <span className="navigation-item-label">Сканирование</span>
+              <span className="navigation-item-label">{t("Сканирование")}</span>
             </Button>
             <Button
               icon={Printer}
-              title="Печать"
-              aria-label="Печать"
+              title={t("Печать")}
+              aria-label={t("Печать")}
               aria-current={section === "print" ? "page" : undefined}
               onClick={() => setSection("print")}
             >
-              <span className="navigation-item-label">Печать</span>
+              <span className="navigation-item-label">{t("Печать")}</span>
             </Button>
             <div className="navigation-bottom">
+              {showUpdateShortcut && (
+                <Button
+                  icon={Download}
+                  title={updateLabel}
+                  aria-label={updateLabel}
+                  onClick={() => setDialog("updates")}
+                >
+                  {localized(language, "Обновление", "Update")}
+                </Button>
+              )}
               <Button icon={Settings} onClick={() => setDialog("settings")}>
-                Настройки
+                {t("Настройки")}
               </Button>
             </div>
           </nav>
@@ -278,31 +310,28 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
         <main className="main-content" aria-busy={busy}>
           <div className="workspace-heading">
             <div className="workspace-title">
-              <h1>{section === "scan" ? "Сканирование" : "Печать"}</h1>
+              <h1>{section === "scan" ? t("Сканирование") : t("Печать")}</h1>
               {busy && (
                 <div
                   className="operation-status"
                   role="status"
-                  aria-label="Выполняется операция"
+                  aria-label={t("Выполняется операция")}
                   aria-live="polite"
                 >
                   <LoaderCircle className="spin" size={12} />
                   <span>
-                    {operation ||
-                      state?.message ||
-                      message ||
-                      "Выполнение операции…"}
+                    {t(operation || state?.message || message || "Выполнение операции…")}
                   </span>
                   {state?.activeJobId && (
                     <Button
                       className="cancel-button"
                       onClick={() =>
-                        void run("Отмена…", () =>
+                        void run(t("Отмена…"), () =>
                           bridge.cancelJob(state.activeJobId!),
                         )
                       }
                     >
-                      Отменить
+                      {t("Отменить")}
                     </Button>
                   )}
                 </div>
@@ -315,19 +344,19 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
                     icon={FilePlus2}
                     disabled={busy || !pages.length}
                     onClick={() =>
-                      void run("Создание документа…", () =>
+                      void run(t("Создание документа…"), () =>
                         bridge.newDocument(),
                       )
                     }
                   >
-                    Новый документ
+                    {t("Новый документ")}
                   </Button>
                   <Button
                     icon={Printer}
                     disabled={busy || !pages.length || sourceLocked}
                     onClick={() => void printFromScan()}
                   >
-                    Печатать документ
+                    {t("Печатать документ")}
                   </Button>
                 </>
               )}
@@ -337,9 +366,9 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
           {error && !dialog && (
             <div className="notice error" role="alert">
               <AlertCircle size={18} />
-              <span>{error}</span>
+              <span>{t(error)}</span>
               <Button
-                aria-label="Закрыть сообщение об ошибке"
+                aria-label={t("Закрыть сообщение об ошибке")}
                 onClick={() => setError("")}
                 className="notice-close"
               >
@@ -354,22 +383,22 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
                 <CircleCheck size={17} aria-hidden="true" />
                 <span role="status" title={receipt.files[0]}>
                   {receipt.files.length === 1
-                    ? `Сохранено · ${receipt.files[0]?.split(/[\\/]/).pop()}`
-                    : `Сохранено · ${fileCountLabel(receipt.files.length)}`}
+                    ? t("Сохранено · {file}", { file: receipt.files[0]?.split(/[\\/]/).pop() ?? "" })
+                    : t("Сохранено · {file}", { file: fileCountLabel(receipt.files.length, language) })}
                 </span>
                 <Button
                   icon={FolderOpen}
                   disabled={busy}
                   onClick={() =>
-                    void run("Открытие папки…", () => bridge.revealLastExport())
+                    void run(t("Открытие папки…"), () => bridge.revealLastExport())
                   }
                 >
-                  Показать в папке
+                  {t("Показать в папке")}
                 </Button>
                 <Button
                   icon={X}
                   className="icon-button"
-                  aria-label="Скрыть результат сохранения"
+                  aria-label={t("Скрыть результат сохранения")}
                   onClick={() => setReceipt(null)}
                 />
               </div>
@@ -377,9 +406,9 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
           {recoveryWarning && (
             <div className="notice" role="alert">
               <AlertCircle size={18} />
-              <span>{recoveryWarning}</span>
+              <span>{t(recoveryWarning)}</span>
               <Button
-                aria-label="Закрыть сообщение о восстановлении"
+                aria-label={t("Закрыть сообщение о восстановлении")}
                 onClick={() => setRecoveryWarning("")}
                 className="notice-close"
               >
@@ -391,8 +420,7 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
             <div className="notice">
               <Printer size={18} />
               <span>
-                В разделе «Печать» ожидается перекладка листов. Завершите
-                текущий проход перед подготовкой нового задания.
+                {t("В разделе «Печать» ожидается перекладка листов. Завершите текущий проход перед подготовкой нового задания.")}
               </span>
             </div>
           )}
@@ -401,8 +429,8 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
               <LoaderCircle className="spin" size={24} />
               <span>
                 {error
-                  ? "Приложение недоступно"
-                  : "Открытие рабочего пространства…"}
+                  ? t("Приложение недоступно")
+                  : t("Открытие рабочего пространства…")}
               </span>
             </div>
           ) : (
@@ -457,13 +485,15 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
           open={dialog === "save"}
           session={state.scanSession}
           busy={busy}
-          error={error}
+          error={t(error)}
           save={(options) => void save(options)}
           close={closeDialog}
         />
       )}
       <SettingsDialog
-        open={dialog === "settings"}
+        open={dialog === "settings" || dialog === "updates"}
+        showUpdates={dialog === "updates"}
+        updates={updates}
         onClose={closeDialog}
         theme={theme}
         onThemeChange={setTheme}
@@ -471,9 +501,9 @@ export function App({ bridge = window.printer }: { bridge?: PrinterBridge }) {
         bridge={bridge}
         preferredPrinterId={state?.printWorkspace?.settings?.printerId}
         busy={busy}
-        error={error}
+        error={t(error)}
         refreshDevices={() =>
-          void run("Поиск устройств…", () => bridge.listDevices())
+          void run(t("Поиск устройств…"), () => bridge.listDevices())
         }
       />
     </div>

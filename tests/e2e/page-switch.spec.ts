@@ -4,9 +4,8 @@ import {
   test,
   type Page,
 } from "@playwright/test";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
+import { createTestData } from "./test-data";
 import sharp from "sharp";
 
 async function observeSwitch(
@@ -73,7 +72,7 @@ async function observeSwitch(
 }
 
 test("scan and print switch sheets without moving the header, blanking or fading the preview", async () => {
-  const data = await mkdtemp(path.join(tmpdir(), "printer-sheet-switch-"));
+  const data = await createTestData("printer-sheet-switch-");
   const files = await Promise.all(
     ["white", "gray"].map(async (color) => {
       const file = path.join(data, color + ".png");

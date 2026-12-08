@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import {
   useCallback,
   useEffect,
@@ -86,6 +87,7 @@ export function ScanWorkspace({
   run: RunAction;
   command: CommandAction;
 }) {
+  const { t } = useI18n();
   const [settings, setSettings] = useState<ScanSettings>(
     () => initialSettings ?? defaultScanSettings(devices.scanners[0]),
   );
@@ -262,7 +264,7 @@ export function ScanWorkspace({
     ),
     closeReplace = useCallback(() => setReplace(false), []);
   const previewRegion = () =>
-    run("Предпросмотр со стекла…", async () => {
+    run(t("Предпросмотр со стекла…"), async () => {
       const info = await bridge.previewScan({
         ...settings,
         pageSize: "full",
@@ -302,21 +304,21 @@ export function ScanWorkspace({
     <Button
       icon={Settings2}
       className="inspector-toggle"
-      aria-label="Параметры сканирования"
+      aria-label={t("Параметры сканирования")}
       aria-controls="scan-settings"
       aria-expanded={inspector.open}
       onClick={inspector.show}
     >
-      {page ? "Параметры" : "Параметры сканирования"}
+      {page ? t("Параметры") : t("Параметры сканирования")}
     </Button>
   );
   const findScanner = (
     <Button
       icon={Search}
       disabled={busy || discoveringDevices}
-      onClick={() => void run("Поиск устройств…", () => bridge.listDevices())}
+      onClick={() => void run(t("Поиск устройств…"), () => bridge.listDevices())}
     >
-      Найти сканер
+      {t("Найти сканер")}
     </Button>
   );
   return (
@@ -327,10 +329,10 @@ export function ScanWorkspace({
         <aside
           id="scan-pages"
           className="page-rail"
-          aria-label="Страницы сканирования"
+          aria-label={t("Страницы сканирования")}
         >
           <div className="rail-heading">
-            Страницы <span>{session.pages.length}</span>
+            {t("Страницы ")}<span>{session.pages.length}</span>
           </div>
           <div className="thumbnail-list">
             {session.pages.map((item, i) => (
@@ -352,7 +354,7 @@ export function ScanWorkspace({
       </div>
       <section
         className="document-stage"
-        aria-label="Предпросмотр сканирования"
+        aria-label={t("Предпросмотр сканирования")}
       >
         <div
           className="document-toolbar"
@@ -363,17 +365,17 @@ export function ScanWorkspace({
               icon={pagesCollapsed ? PanelLeftOpen : PanelLeftClose}
               hidden={!page}
               aria-label={
-                pagesCollapsed ? "Показать страницы" : "Скрыть страницы"
+                pagesCollapsed ? t("Показать страницы") : t("Скрыть страницы")
               }
-              title={pagesCollapsed ? "Показать страницы" : "Скрыть страницы"}
+              title={pagesCollapsed ? t("Показать страницы") : t("Скрыть страницы")}
               aria-expanded={!pagesCollapsed}
               aria-controls="scan-pages"
               onClick={() => setPagesCollapsed(!pagesCollapsed)}
             />
             <Button
               icon={Undo2}
-              aria-label="Отменить действие"
-              title="Отменить действие (Ctrl+Z)"
+              aria-label={t("Отменить действие")}
+              title={t("Отменить действие (Ctrl+Z)")}
               aria-keyshortcuts="Control+Z"
               disabled={!undoEnabled}
               onClick={() => void command({ type: "undo" })}
@@ -386,16 +388,16 @@ export function ScanWorkspace({
               }
               title={
                 page?.kind === "pdf"
-                  ? "Обрезка доступна для сканов и изображений. В PDF можно менять поворот и порядок страниц."
+                  ? t("Обрезка доступна для сканов и изображений. В PDF можно менять поворот и порядок страниц.")
                   : undefined
               }
               onClick={beginCrop}
             >
-              Обрезка
+              {t("Обрезка")}
             </Button>
             <Button
               icon={RotateCw}
-              aria-label="Повернуть страницу на 90 градусов"
+              aria-label={t("Повернуть страницу на 90 градусов")}
               disabled={busy || !page || crop || switchingSheets}
               onClick={() =>
                 page &&
@@ -419,7 +421,7 @@ export function ScanWorkspace({
             >
               <Button
                 icon={ChevronDown}
-                aria-label="Действия со страницей"
+                aria-label={t("Действия со страницей")}
                 aria-expanded={more}
                 disabled={busy || !page || crop || switchingSheets}
                 onClick={() => setMore(!more)}
@@ -434,7 +436,7 @@ export function ScanWorkspace({
                       setReplace(true);
                     }}
                   >
-                    Пересканировать вместо этой
+                    {t("Пересканировать вместо этой")}
                   </Button>
                   <Button
                     icon={MoveUp}
@@ -448,7 +450,7 @@ export function ScanWorkspace({
                       });
                     }}
                   >
-                    Переместить выше
+                    {t("Переместить выше")}
                   </Button>
                   <Button
                     icon={MoveDown}
@@ -462,7 +464,7 @@ export function ScanWorkspace({
                       });
                     }}
                   >
-                    Переместить ниже
+                    {t("Переместить ниже")}
                   </Button>
                   <Button
                     icon={Trash2}
@@ -472,7 +474,7 @@ export function ScanWorkspace({
                       void command({ type: "delete", pageId: page.id });
                     }}
                   >
-                    Удалить страницу
+                    {t("Удалить страницу")}
                   </Button>
                 </div>
               )}
@@ -490,26 +492,26 @@ export function ScanWorkspace({
             />
             {scanner ? (
               <>
-                <h2>Начните с первого листа</h2>
+                <h2>{t("Начните с первого листа")}</h2>
                 <p>
                   {settings.source === "adf"
-                    ? "Положите листы в автоподатчик в нужном порядке."
-                    : "Положите оригинал на стекло сканера лицевой стороной вниз."}
+                    ? t("Положите листы в автоподатчик в нужном порядке.")
+                    : t("Положите оригинал на стекло сканера лицевой стороной вниз.")}
                 </p>
                 {settingsButton}
               </>
             ) : discoveringDevices ? (
-              <h2 aria-live="polite">Ищем сканер…</h2>
+              <h2 aria-live="polite">{t("Ищем сканер…")}</h2>
             ) : (
               <>
                 <h2>
                   {discoveryError
-                    ? "Поиск устройств не удался"
-                    : "Подключите сканер"}
+                    ? t("Поиск устройств не удался")
+                    : t("Подключите сканер")}
                 </h2>
                 <p>
                   {discoveryError ||
-                    "Включите устройство и проверьте его подключение к компьютеру."}
+                    t("Включите устройство и проверьте его подключение к компьютеру.")}
                 </p>
                 {findScanner}
               </>
@@ -522,7 +524,7 @@ export function ScanWorkspace({
               aria-busy={!current && !previewError}
               className={`page-display ${crop ? "is-cropping" : fitWidth ? "fit-width" : ""}`}
               role={detail ? "region" : undefined}
-              aria-label={detail ? "Увеличенная страница" : undefined}
+              aria-label={detail ? t("Увеличенная страница") : undefined}
               tabIndex={detail ? 0 : undefined}
             >
               {preview ? (
@@ -540,7 +542,7 @@ export function ScanWorkspace({
                   <img
                     className="page-image"
                     src={preview.asset.url}
-                    alt={`Страница ${displayedIndex + 1}`}
+                    alt={t("Страница {number}", { number: displayedIndex + 1 })}
                   />
                 )
               ) : (
@@ -548,15 +550,15 @@ export function ScanWorkspace({
                   <FileImage size={30} />
                   <p>
                     {previewError
-                      ? "Не удалось показать страницу"
-                      : "Подготовка страницы…"}
+                      ? t("Не удалось показать страницу")
+                      : t("Подготовка страницы…")}
                   </p>
                   {previewError && (
                     <Button
                       icon={RefreshCw}
                       onClick={() => setPreviewAttempt((value) => value + 1)}
                     >
-                      Повторить
+                      {t("Повторить")}
                     </Button>
                   )}
                 </div>
@@ -564,7 +566,7 @@ export function ScanWorkspace({
             </div>
             {crop ? (
               <div className="page-caption">
-                Перемещайте углы по границам листа
+                {t("Перемещайте углы по границам листа")}
               </div>
             ) : (
               <div className="scan-preview-footer">
@@ -588,23 +590,23 @@ export function ScanWorkspace({
                   icon={Save}
                   className="primary"
                   disabled={busy}
-                  title="Сохранить документ (Ctrl+S)"
+                  title={t("Сохранить документ (Ctrl+S)")}
                   aria-keyshortcuts="Control+S"
                   onClick={onSave}
                 >
-                  Сохранить
+                  {t("Сохранить")}
                 </Button>
               </div>
             )}
             {crop && (
               <div className="crop-bottom-actions">
                 <Button disabled={busy} onClick={() => setCrop(false)}>
-                  Отмена
+                  {t("Отмена")}
                 </Button>
                 <Button
                   disabled={busy}
                   onClick={() =>
-                    void run("Восстановление границ…", async () => {
+                    void run(t("Восстановление границ…"), async () => {
                       await bridge.applyCommand({
                         type: "crop",
                         pageId: page.id,
@@ -614,13 +616,13 @@ export function ScanWorkspace({
                     })
                   }
                 >
-                  Сбросить обрезку
+                  {t("Сбросить обрезку")}
                 </Button>
                 <Button
                   className="primary"
                   disabled={busy}
                   onClick={() =>
-                    void run("Применение обрезки…", async () => {
+                    void run(t("Применение обрезки…"), async () => {
                       await bridge.applyCommand({
                         type: "perspective",
                         pageId: page.id,
@@ -630,7 +632,7 @@ export function ScanWorkspace({
                     })
                   }
                 >
-                  Применить обрезку
+                  {t("Применить обрезку")}
                 </Button>
               </div>
             )}
@@ -642,15 +644,15 @@ export function ScanWorkspace({
         ref={inspector.panel}
         onKeyDown={inspector.onKeyDown}
         className="inspector"
-        aria-label="Параметры сканирования"
+        aria-label={t("Параметры сканирования")}
         hidden={emptyWithoutScanner}
       >
         <div className="inspector-heading">
-          <h2>Параметры сканирования</h2>
+          <h2>{t("Параметры сканирования")}</h2>
           <Button
             icon={X}
             className="inspector-toggle"
-            aria-label="Закрыть параметры сканирования"
+            aria-label={t("Закрыть параметры сканирования")}
             onClick={inspector.close}
           />
         </div>
@@ -659,19 +661,19 @@ export function ScanWorkspace({
             {discoveringDevices ? (
               <div role="status">
                 <LoaderCircle size={16} className="spin" />
-                Ищем сканер…
+                {t("Ищем сканер…")}
               </div>
             ) : (
               <>
                 <div>
                   <Search size={16} />
                   {discoveryError
-                    ? "Поиск устройств не удался"
-                    : "Сканер не найден"}
+                    ? t("Поиск устройств не удался")
+                    : t("Сканер не найден")}
                 </div>
                 <p>
                   {discoveryError ||
-                    "Чтобы добавить новый скан, включите устройство и проверьте подключение."}
+                    t("Чтобы добавить новый скан, включите устройство и проверьте подключение.")}
                 </p>
                 {findScanner}
               </>
@@ -679,13 +681,13 @@ export function ScanWorkspace({
           </div>
         )}
         <fieldset disabled={busy} className="fields" hidden={!scanner}>
-          <Field label="Сканер">
+          <Field label={t("Сканер")}>
             <select
               value={settings.scannerId}
               onChange={(event) => selectScanner(event.target.value)}
             >
               {!devices.scanners.length && (
-                <option value="">Сканер не найден</option>
+                <option value="">{t("Сканер не найден")}</option>
               )}
               {devices.scanners.map((device) => (
                 <option key={device.id} value={device.id}>
@@ -695,12 +697,12 @@ export function ScanWorkspace({
             </select>
           </Field>
           <fieldset className="choice-field">
-            <legend>Источник</legend>
+            <legend>{t("Источник")}</legend>
             <div className="choice-grid source-options">
               {(
                 [
-                  ["glass", "Стекло", ScanLine],
-                  ["adf", "Автоподатчик", Layers],
+                  ["glass", t("Стекло"), ScanLine],
+                  ["adf", t("Автоподатчик"), Layers],
                 ] as const
               ).map(([source, label, icon]) => (
                 <ChoiceOption
@@ -721,7 +723,7 @@ export function ScanWorkspace({
               ))}
             </div>
           </fieldset>
-          <Field label="Область сканирования">
+          <Field label={t("Область сканирования")}>
             <select
               value={settings.regionMm ? "custom" : selectedArea.id}
               onChange={(event) =>
@@ -734,20 +736,20 @@ export function ScanWorkspace({
             >
               {scanAreas.map((area) => (
                 <option key={area.id} value={area.id}>
-                  {area.name} · {Number(area.widthMm.toFixed(1))} ×{" "}
-                  {Number(area.heightMm.toFixed(1))} мм
+                  {t(area.name)} · {Number(area.widthMm.toFixed(1))} ×{" "}
+                  {Number(area.heightMm.toFixed(1))} {t("мм")}
                 </option>
               ))}
               {settings.regionMm && (
                 <option value="custom">
-                  Выбранная область ·{" "}
+                  {t("Выбранная область ·")}{" "}
                   {Number(settings.regionMm.width.toFixed(1))} ×{" "}
-                  {Number(settings.regionMm.height.toFixed(1))} мм
+                  {Number(settings.regionMm.height.toFixed(1))} {t("мм")}
                 </option>
               )}
             </select>
           </Field>
-          <Field label="Цвет">
+          <Field label={t("Цвет")}>
             <select
               value={settings.color}
               onChange={(event) =>
@@ -757,12 +759,12 @@ export function ScanWorkspace({
                 })
               }
             >
-              <option value="gray">Оттенки серого</option>
-              <option value="color">Цветной</option>
-              <option value="bw">Чёрно-белый</option>
+              <option value="gray">{t("Оттенки серого")}</option>
+              <option value="color">{t("Цветной")}</option>
+              <option value="bw">{t("Чёрно-белый")}</option>
             </select>
           </Field>
-          <Field label="Разрешение">
+          <Field label={t("Разрешение")}>
             <select
               value={settings.dpi}
               onChange={(event) =>
@@ -775,14 +777,13 @@ export function ScanWorkspace({
                 </option>
               ))}
               {!dpiChoices.length && (
-                <option value={settings.dpi}>Нет доступных разрешений</option>
+                <option value={settings.dpi}>{t("Нет доступных разрешений")}</option>
               )}
             </select>
           </Field>
           {settings.source === "adf" && (
             <p className="info-note">
-              Автоподатчик сканирует одну сторону. Подача на устройстве ещё не
-              проверена.
+              {t("Автоподатчик сканирует одну сторону. Подача на устройстве ещё не проверена.")}
             </p>
           )}
         </fieldset>
@@ -798,22 +799,22 @@ export function ScanWorkspace({
                 scanner.regionMode === "unsupported" ||
                 !scanner.scanAreas?.some((area) => area.id === "full")
               }
-              title="Предпросмотр всей области сканера"
+              title={t("Предпросмотр всей области сканера")}
               onClick={() => void previewRegion()}
             >
-              Просмотр
+              {t("Просмотр")}
             </Button>
             <Button
               icon={ScanLine}
               className="primary"
               disabled={busy || !canScan}
               onClick={() =>
-                void run("Сканирование…", () =>
+                void run(t("Сканирование…"), () =>
                   bridge.startScan(settings, { kind: "append" }),
                 )
               }
             >
-              Сканировать
+              {t("Сканировать")}
             </Button>
           </div>
         </div>
@@ -827,7 +828,7 @@ export function ScanWorkspace({
       )}
       {region && (
         <Modal
-          title="Область сканирования"
+          title={t("Область сканирования")}
           open={region.open}
           onClose={closeRegion}
           wide
@@ -853,21 +854,20 @@ export function ScanWorkspace({
       {page && (
         <Modal
           open={replace}
-          title={`Заменить страницу ${index + 1}?`}
+          title={t("Заменить страницу {number}?", { number: index + 1 })}
           onClose={closeReplace}
         >
           <p className="muted">
-            Положите новый лист на сканер. Он займёт то же место в документе.
-            При отмене текущая страница останется.
+            {t("Положите новый лист на сканер. Он займёт то же место в документе. При отмене текущая страница останется.")}
           </p>
           <div className="dialog-actions">
-            <Button onClick={closeReplace}>Отмена</Button>
+            <Button onClick={closeReplace}>{t("Отмена")}</Button>
             <Button
               icon={RefreshCw}
               className="primary"
               disabled={busy || !canScan}
               onClick={() =>
-                void run("Повторное сканирование…", async () => {
+                void run(t("Повторное сканирование…"), async () => {
                   setReplace(false);
                   await bridge.startScan(settings, {
                     kind: "replace",
@@ -876,7 +876,7 @@ export function ScanWorkspace({
                 })
               }
             >
-              Сканировать замену
+              {t("Сканировать замену")}
             </Button>
           </div>
         </Modal>
@@ -886,13 +886,14 @@ export function ScanWorkspace({
 }
 
 function PageDimensions({ page }: { page: Page }) {
+  const { t } = useI18n();
   let size;
   try {
     size = physicalSize(page);
   } catch {
     // An older recovery file can contain incomplete source geometry.
     return (
-      <span className="single-page-label">Размер страницы неизвестен</span>
+      <span className="single-page-label">{t("Размер страницы неизвестен")}</span>
     );
   }
   const { widthPt, heightPt } = size;
@@ -900,12 +901,12 @@ function PageDimensions({ page }: { page: Page }) {
   return (
     <div
       className="page-dimensions"
-      title={`Исходная страница · ${page.widthPx} × ${page.heightPx} ${page.kind === "pdf" ? "пт" : "px"}`}
+      title={t("Исходная страница · {width} × {height} {unit}", { width: page.widthPx, height: page.heightPx, unit: page.kind === "pdf" ? t("пт") : "px" })}
     >
       <Ruler size={18} aria-hidden="true" />
       <div>
         <strong>
-          {mm(widthPt)} × {mm(heightPt)} мм
+          {mm(widthPt)} × {mm(heightPt)} {t("мм")}
         </strong>
         <span>
           {page.kind === "pdf" ? "PDF" : `${Math.round(page.dpiX)} DPI`}
@@ -933,6 +934,7 @@ function PageThumbnail({
   disabled: boolean;
   onSelect: () => void;
 }) {
+  const { t } = useI18n();
   const [url, setUrl] = useState("");
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -985,7 +987,7 @@ function PageThumbnail({
       type="button"
       className="thumbnail"
       ref={button}
-      aria-label={`Страница ${number}`}
+      aria-label={t("Страница {number}", { number })}
       aria-pressed={selected}
       disabled={disabled}
       onClick={onSelect}
@@ -1015,6 +1017,7 @@ function RegionForm({
   close: () => void;
   onApply: (rect: CropRect) => void;
 }) {
+  const { t } = useI18n();
   const full = { x: 0, y: 0, width: info.widthMm, height: info.heightMm };
   const [rect, setRect] = useState<CropRect>(() => {
     if (!existing) return full;
@@ -1037,13 +1040,13 @@ function RegionForm({
         onChange={setRect}
       />
       <div className="region-caption">
-        {Number(rect.width.toFixed(1))} × {Number(rect.height.toFixed(1))} мм
+        {Number(rect.width.toFixed(1))} × {Number(rect.height.toFixed(1))} {t("мм")}
       </div>
       <div className="dialog-actions">
-        <Button onClick={close}>Отмена</Button>
-        <Button onClick={() => setRect(full)}>Вся область</Button>
+        <Button onClick={close}>{t("Отмена")}</Button>
+        <Button onClick={() => setRect(full)}>{t("Вся область")}</Button>
         <Button className="primary" onClick={() => onApply(rect)}>
-          Использовать область
+          {t("Использовать область")}
         </Button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import {
   mkdir,
   readdir,
@@ -12,17 +13,22 @@ const root = process.cwd(),
 await mkdir(out, { recursive: true });
 const seen = new Set(),
   records = [];
-async function collect(name) {
-  if (seen.has(name)) return;
-  seen.add(name);
-  const dir = path.join(root, "node_modules", name);
+async function collect(name, from = root) {
+  const rootPackage = path.join(root, "node_modules", name);
+  const nestedPackage = path.join(from, "node_modules", name);
+  const dir = from !== root && existsSync(path.join(nestedPackage, "package.json"))
+    ? nestedPackage
+    : rootPackage;
+  if (seen.has(dir)) return;
+  seen.add(dir);
   let pkg;
   try {
     pkg = JSON.parse(await readFile(path.join(dir, "package.json"), "utf8"));
   } catch {
     return;
   }
-  const dest = path.join(out, name.replaceAll("/", "__"));
+  const folder = name.replaceAll("/", "__");
+  const dest = path.join(out, dir === rootPackage ? folder : `${folder}__${pkg.version}`);
   await mkdir(dest, { recursive: true });
   for (const file of await readdir(dir)) {
     if (/^(licen[sc]e|copying|notice|copyright)([.-]|$)/i.test(file)) {
@@ -41,10 +47,11 @@ async function collect(name) {
     ...pkg.dependencies,
     ...pkg.optionalDependencies,
   }))
-    await collect(dep);
+    await collect(dep, dir);
 }
 for (const name of [
   "electron",
+  "electron-updater",
   "react",
   "react-dom",
   "@base-ui/react",

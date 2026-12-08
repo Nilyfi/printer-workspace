@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { CropRect } from "@printer/contracts";
 
@@ -18,6 +19,7 @@ export function ScanRegionEditor({
   rect: CropRect;
   onChange: (rect: CropRect) => void;
 }) {
+  const { t } = useI18n();
   const surface = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     handle: Handle;
@@ -74,7 +76,7 @@ export function ScanRegionEditor({
       >
         <img
           src={url}
-          alt="Предпросмотр всей области сканера"
+          alt={t("Предпросмотр всей области сканера")}
           draggable={false}
         />
         <svg
@@ -106,7 +108,7 @@ export function ScanRegionEditor({
               key={handle}
               type="button"
               className={`scan-region-handle scan-region-${handle}`}
-              aria-label={`Угол области ${i + 1}`}
+              aria-label={t("Угол области {number}", { number: i + 1 })}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 begin(e, handle);

@@ -35,6 +35,7 @@ run(dotnet, [
 run(process.execPath, ["scripts/build.mjs"]);
 run(process.execPath, ["scripts/collect-licenses.mjs"]);
 await build({
+  publish: "never",
   targets: Platform.WINDOWS.createTarget(["nsis", "dir"]),
   projectDir: root,
   config: {
@@ -61,6 +62,8 @@ await build({
     asarUnpack: ["node_modules/sharp/**/*", "node_modules/@img/**/*"],
     win: { icon: "assets/app.ico", signExecutable: false, target: "nsis" },
     nsis: {
+      artifactName: "Printer-Workspace-Setup-${version}.${ext}",
+      differentialPackage: true,
       installerIcon: "assets/app.ico",
       uninstallerIcon: "assets/app.ico",
       oneClick: false,
@@ -70,6 +73,12 @@ await build({
       createDesktopShortcut: true,
     },
     forceCodeSigning: false,
-    publish: null,
+    publish: {
+      provider: "github",
+      owner: "Nilyfi",
+      repo: "printer-workspace",
+      protocol: "https",
+      private: false,
+    },
   },
 });

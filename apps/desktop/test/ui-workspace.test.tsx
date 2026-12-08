@@ -1060,3 +1060,26 @@ describe("workspace navigation and user actions", () => {
     expect(screen.queryByText(/printer:submitPrint/)).not.toBeInTheDocument();
   });
 });
+
+it("switches the workspace language accessibly and restores the saved selection", async () => {
+  let language: "ru" | "en" = "ru";
+  const setLanguage = vi.fn(async (next: typeof language) => {
+    language = next;
+  });
+  vi.stubGlobal("printerPreferences", { getLanguage: async () => language, setLanguage });
+  const api = adapter();
+  const user = userEvent.setup();
+  const firstView = render(<App bridge={api.bridge} />);
+
+  await user.click(await screen.findByRole("button", { name: "Настройки" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Язык интерфейса" }), "en");
+  expect(await screen.findByRole("combobox", { name: "Interface language" })).toHaveValue("en");
+  expect(document.documentElement.lang).toBe("en");
+  await user.click(screen.getByRole("button", { name: "Close: Settings" }));
+  expect(await screen.findByRole("heading", { name: "Scan" })).toBeVisible();
+  expect(setLanguage).toHaveBeenCalledWith("en");
+
+  firstView.unmount();
+  render(<App bridge={api.bridge} />);
+  expect(await screen.findByRole("button", { name: "Settings" })).toBeVisible();
+});

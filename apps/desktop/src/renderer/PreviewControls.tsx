@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import { useState } from "react";
 import {
   ChevronLeft,
@@ -37,8 +38,9 @@ export function PreviewControls({
   hasPreview: boolean;
   disabled?: boolean;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<string | null>(null);
-  const [label, inputLabel, previous, next] = pageLabels[unit];
+  const [label, inputLabel, previous, next] = pageLabels[unit].map((label) => t(label));
   const commitPage = () => {
     if (draft === null) return;
     const number = Number(draft);
@@ -54,7 +56,7 @@ export function PreviewControls({
         <div
           className="sheet-navigation"
           role="group"
-          aria-label="Навигация по предпросмотру"
+          aria-label={t("Навигация по предпросмотру")}
         >
           <Button
             icon={ChevronLeft}
@@ -86,7 +88,7 @@ export function PreviewControls({
                 }
               }}
             />
-            <span>из {count}</span>
+            <span>{t("из ")}{count}</span>
           </label>
           <Button
             icon={ChevronRight}
@@ -96,11 +98,11 @@ export function PreviewControls({
           />
         </div>
       ) : (
-        unit === "page" && <span className="single-page-label">Страница 1</span>
+        unit === "page" && <span className="single-page-label">{t("Страница 1")}</span>
       )}
       <Button
         icon={fitWidth ? Maximize : MoveHorizontal}
-        aria-label={fitWidth ? "Показать лист целиком" : "Увеличить по ширине"}
+        aria-label={fitWidth ? t("Показать лист целиком") : t("Увеличить по ширине")}
         aria-pressed={fitWidth}
         disabled={!hasPreview && !fitWidth}
         onClick={onToggleWidth}

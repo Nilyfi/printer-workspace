@@ -4,9 +4,8 @@ import {
   test,
   type Page,
 } from "@playwright/test";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
+import { createTestData } from "./test-data";
 
 async function traceTheme(page: Page, theme: "light" | "dark") {
   return page.evaluate(async (nextTheme) => {
@@ -64,7 +63,7 @@ async function traceTheme(page: Page, theme: "light" | "dark") {
 }
 
 test("nested theme text does not blink or replay after the surface transition", async () => {
-  const data = await mkdtemp(path.join(tmpdir(), "printer-theme-"));
+  const data = await createTestData("printer-theme-");
   const environment = Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,

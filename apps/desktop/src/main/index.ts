@@ -6,6 +6,7 @@ import {
   nativeTheme,
   protocol,
   shell,
+  type IpcMainInvokeEvent,
 } from "electron";
 import path from "node:path";
 import { existsSync } from "node:fs";
@@ -13,7 +14,18 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { ApplicationHost, type FileDialogs } from "./application";
 import { WorkerClient } from "./worker-client";
 import { validateCall } from "./ipc-validation";
+import { loadLanguagePreferences } from "./language-preferences";
+import { createUpdateController } from "./updater";
+import { isLanguage, localized } from "../shared/language";
 import type { ReloadProfile } from "@printer/contracts";
+
+const passiveWorkspaceCalls = new Set([
+  "getState",
+  "listDevices",
+  "getPrinterSupplies",
+  "getPagePreview",
+  "getPrintPreview",
+]);
 
 app.setName("Printer Workspace");
 app.setAppUserModelId("local.printer.workspace");
@@ -62,6 +74,12 @@ if (!app.requestSingleInstanceLock()) {
     .then(async () => {
       const data = app.getPath("userData");
       await mkdir(data, { recursive: true });
+      const languagePreferences = await loadLanguagePreferences(
+        data,
+        app.getPreferredSystemLanguages(),
+      );
+      const { getLanguage } = languagePreferences;
+      const tr = (russian: string, english: string) => localized(getLanguage(), russian, english);
       let lastFolder = app.getPath("documents");
       try {
         const settings = JSON.parse(
@@ -84,12 +102,12 @@ if (!app.requestSingleInstanceLock()) {
         showInFolder: (file) => shell.showItemInFolder(file),
         chooseInputs: async () => {
           const r = await dialog.showOpenDialog(win!, {
-            title: "Открыть PDF или изображения",
+            title: tr("Открыть PDF или изображения", "Open PDF or images"),
             defaultPath: lastFolder,
             properties: ["openFile", "multiSelections"],
             filters: [
               {
-                name: "PDF и изображения",
+                name: tr("PDF и изображения", "PDF and images"),
                 extensions: ["pdf", "jpg", "jpeg", "png"],
               },
             ],
@@ -100,8 +118,8 @@ if (!app.requestSingleInstanceLock()) {
         },
         chooseSave: async (extension) => {
           const r = await dialog.showSaveDialog(win!, {
-            title: "Сохранить документ",
-            defaultPath: path.join(lastFolder, `Скан.${extension}`),
+            title: tr("Сохранить документ", "Save document"),
+            defaultPath: path.join(lastFolder, tr("Скан", "Scan") + "." + extension),
             filters: [
               { name: extension.toUpperCase(), extensions: [extension] },
             ],
@@ -113,7 +131,7 @@ if (!app.requestSingleInstanceLock()) {
         },
         chooseDirectory: async () => {
           const r = await dialog.showOpenDialog(win!, {
-            title: "Выберите папку для отдельных страниц",
+            title: tr("Выберите папку для отдельных страниц", "Choose a folder for separate pages"),
             defaultPath: lastFolder,
             properties: ["openDirectory", "createDirectory"],
           });
@@ -125,13 +143,16 @@ if (!app.requestSingleInstanceLock()) {
           (
             await dialog.showMessageBox(win!, {
               type: "question",
-              title: "Замена файлов",
-              message: `Заменить существующие файлы (${files.length})?`,
+              title: tr("Замена файлов", "Replace files"),
+              message: tr(
+                `Заменить существующие файлы (${files.length})?`,
+                `Replace existing files (${files.length})?`,
+              ),
               detail: files
                 .slice(0, 8)
                 .map((f) => path.basename(f))
                 .join("\n"),
-              buttons: ["Отмена", "Заменить"],
+              buttons: [tr("Отмена", "Cancel"), tr("Заменить", "Replace")],
               defaultId: 0,
               cancelId: 0,
             })
@@ -140,11 +161,13 @@ if (!app.requestSingleInstanceLock()) {
           (
             await dialog.showMessageBox(win!, {
               type: "question",
-              title: "Новый документ",
-              message: "Начать новый документ?",
-              detail:
+              title: tr("Новый документ", "New document"),
+              message: tr("Начать новый документ?", "Start a new document?"),
+              detail: tr(
                 "Текущие сканы больше не будут открыты в рабочем окне. При необходимости сначала сохраните их.",
-              buttons: ["Отмена", "Новый документ"],
+                "The current scans will close. Save them first if you need to keep them.",
+              ),
+              buttons: [tr("Отмена", "Cancel"), tr("Новый документ", "New document")],
               defaultId: 0,
               cancelId: 0,
             })
@@ -156,8 +179,8 @@ if (!app.requestSingleInstanceLock()) {
           await readFile(path.join(root, "calibration/hp-m183fw.json"), "utf8"),
         ) as ReloadProfile;
       } catch {}
-      worker = new WorkerClient(workerPath);
-      const host = new ApplicationHost(data, worker, dialogs, reloadProfile);
+      worker = new WorkerClient(workerPath, [], getLanguage);
+      const host = new ApplicationHost(data, worker, dialogs, reloadProfile, getLanguage);
       await host.init();
       protocol.handle("app-asset", async (request) => {
         try {
@@ -195,7 +218,7 @@ if (!app.requestSingleInstanceLock()) {
         minWidth: 800,
         minHeight: 600,
         backgroundColor: "#111111",
-        title: "Принтер",
+        title: "Printer Workspace",
         titleBarStyle: "hidden",
         titleBarOverlay: { ...captionColors(), height: 40 },
         autoHideMenuBar: true,
@@ -223,26 +246,72 @@ if (!app.requestSingleInstanceLock()) {
         if (url !== `file://${renderer.replaceAll("\\", "/")}`)
           event.preventDefault();
       });
+      const requireTrustedFrame = (event: IpcMainInvokeEvent) => {
+        if (
+          !win ||
+          event.sender !== win.webContents ||
+          event.senderFrame !== win.webContents.mainFrame
+        ) throw Error(tr("Недоступная операция", "Operation unavailable"));
+      };
+      const updaterEnabled =
+        process.platform === "win32" && app.isPackaged && !process.env.PRINTER_DATA_DIR;
+      const updates = createUpdateController({
+        enabled: updaterEnabled,
+        currentVersion: app.getVersion(),
+        onState: (state) => {
+          if (win && !win.isDestroyed()) win.webContents.send("printer:updates:state", state);
+        },
+      });
+      let activeWorkspaceCalls = 0;
+      ipcMain.handle("printer:get-language", (event) => {
+        requireTrustedFrame(event);
+        return getLanguage();
+      });
+      ipcMain.handle("printer:set-language", async (event, value: unknown) => {
+        requireTrustedFrame(event);
+        if (!isLanguage(value)) throw Error(tr("Язык не поддерживается", "Unsupported language"));
+        await languagePreferences.setLanguage(value);
+        host.refreshLanguage();
+      });
+      ipcMain.handle("printer:updates:get", (event) => {
+        requireTrustedFrame(event);
+        return updates.getState();
+      });
+      ipcMain.handle("printer:updates:check", (event) => {
+        requireTrustedFrame(event);
+        return updates.check();
+      });
+      ipcMain.handle("printer:updates:download", (event) => {
+        requireTrustedFrame(event);
+        return updates.download();
+      });
+      ipcMain.handle("printer:updates:install", (event) => {
+        requireTrustedFrame(event);
+        if (activeWorkspaceCalls || host.getState().busy || host.hasPendingDuplex()) return "blocked";
+        return updates.install();
+      });
       ipcMain.handle(
         "printer:call",
         async (event, method: unknown, args: unknown) => {
-          if (
-            !win ||
-            event.sender !== win.webContents ||
-            event.senderFrame !== win.webContents.mainFrame ||
-            typeof method !== "string"
-          )
-            throw Error("Недоступная операция");
-          const parsed = validateCall(method, args);
+          requireTrustedFrame(event);
+          if (typeof method !== "string")
+            throw Error(tr("Недоступная операция", "Operation unavailable"));
+          const parsed = validateCall(method, args, getLanguage());
           const handler = (
             host as unknown as Record<string, (...a: unknown[]) => unknown>
           )[method];
+          const needsWorkspace = !passiveWorkspaceCalls.has(method);
+          if (needsWorkspace && updates.getState().phase === "installing")
+            throw Error(tr("Устанавливается обновление", "An update is being installed"));
+          if (needsWorkspace) activeWorkspaceCalls++;
           try {
             return await handler!.apply(host, parsed);
           } catch (e) {
             throw Error(
-              (e as Error).message || "Не удалось выполнить операцию",
+              (e as Error).message || tr("Не удалось выполнить операцию", "Could not complete the operation"),
             );
+          } finally {
+            if (needsWorkspace) activeWorkspaceCalls--;
           }
         },
       );
@@ -252,13 +321,22 @@ if (!app.requestSingleInstanceLock()) {
       });
       void host.listDevices().catch(() => {});
       await win.loadFile(renderer);
+      if (updaterEnabled) {
+        void updates.check();
+        const updatePoll = setInterval(() => { void updates.check(); }, 6 * 60 * 60 * 1000);
+        app.once("before-quit", () => clearInterval(updatePoll));
+      }
       win.on("closed", () => {
         win = null;
       });
     })
     .catch((error) => {
       dialog.showErrorBox(
-        "Не удалось запустить приложение",
+        localized(
+          app.getLocale().toLowerCase().startsWith("ru") ? "ru" : "en",
+          "Не удалось запустить приложение",
+          "Could not start Printer Workspace",
+        ),
         (error as Error).message,
       );
       app.exit(1);

@@ -4,5 +4,6 @@
   "reverseBacks": true,
   "backRotation": 180,
   "instruction": "Переложите отпечатанную стопку целиком, не меняя порядок листов: напечатанной стороной вниз, верхним краем страниц (TOP) к себе. Дополнительно разворачивать стопку не нужно. Чистую бумагу можно оставить в лотке. После загрузки нажмите «Продолжить». Нужный порядок и поворот оборотов применит приложение.",
+  "instructionEn": "Reload the entire printed stack without changing the sheet order. Place the printed side down with the top edge (TOP) toward you. Keep the stack in that orientation. You can leave blank paper in the tray. After loading, select Continue. The app will apply the correct order and rotation to the back sides.",
   "observation": "2026-11-05: user-confirmed corrected packaged-app output pairs1-2 and3-4, TOPsameedge/bookbinding, with printedsideDOWN andTOPtowarduser. reverseBacks=true,portraitlongedgebackRotation180. Colorprint and100mm ruler confirmed separately."
 }

@@ -4,11 +4,10 @@ import {
   test,
   type ElectronApplication,
 } from "@playwright/test";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
+import { createTestData } from "./test-data";
 test("a second launch focuses the existing owner instead of opening another recovery writer", async () => {
-  const data = await mkdtemp(path.join(tmpdir(), "printer-single-"));
+  const data = await createTestData("printer-single-");
   const env: Record<string, string> = {
     ...Object.fromEntries(
       Object.entries(process.env).filter(

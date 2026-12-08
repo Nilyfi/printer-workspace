@@ -1,3 +1,4 @@
+import { localized, type Language } from "../shared/language";
 import type {
   Page,
   DocumentSnapshot,
@@ -36,7 +37,11 @@ export class DocumentPipeline {
     private assets: AssetStore,
     private worker: Pick<WorkerClient, "call">,
     private cache: string,
+    private getLanguage: () => Language = () => "ru",
   ) {}
+  private t(russian: string, english: string): string {
+    return localized(this.getLanguage(), russian, english);
+  }
   async init(): Promise<void> {
     await mkdir(this.cache, { recursive: true });
   }
@@ -193,7 +198,7 @@ export class DocumentPipeline {
         });
       }
     }
-    if (!pdf.getPageCount()) throw Error("В документе нет страниц");
+    if (!pdf.getPageCount()) throw Error(this.t("В документе нет страниц", "The document has no pages"));
     return pdf.save({ objectsPerTick: 1500 });
   }
   private async embedImage(
@@ -214,7 +219,7 @@ export class DocumentPipeline {
     document: DocumentSnapshot,
     sides: PrintSide[],
   ): Promise<Uint8Array> {
-    if (!sides.length) throw Error("Не выбраны страницы для печати");
+    if (!sides.length) throw Error(this.t("Не выбраны страницы для печати", "No pages were selected for printing"));
     const pdf = await PDFDocument.create();
     const pages = new Map(document.pages.map((p) => [p.id, p]));
     const embedded = new Map<
@@ -261,7 +266,7 @@ export class DocumentPipeline {
       for (const cell of side.cells) {
         if (!cell.pageId) continue;
         const source = pages.get(cell.pageId);
-        if (!source) throw Error("Страница для печати не найдена");
+        if (!source) throw Error(this.t("Страница для печати не найдена", "The page to print was not found"));
         if (blankPages.has(source.id)) continue;
         let item = embedded.get(source.id);
         if (!item) {
@@ -270,7 +275,7 @@ export class DocumentPipeline {
               value: await this.embedImage(pdf, source, "none"),
               angle: 0,
             };
-          else throw Error("Страница PDF не подготовлена");
+          else throw Error(this.t("Страница PDF не подготовлена", "The PDF page is not ready"));
           embedded.set(source.id, item);
         }
         const y = side.heightPt - cell.yPt - cell.heightPt;
