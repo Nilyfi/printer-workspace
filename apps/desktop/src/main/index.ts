@@ -15,7 +15,7 @@ import { ApplicationHost, type FileDialogs } from "./application";
 import { WorkerClient } from "./worker-client";
 import { validateCall } from "./ipc-validation";
 import { loadLanguagePreferences } from "./language-preferences";
-import { createUpdateController } from "./updater";
+import { createUpdateController, latestReleaseUrl } from "./updater";
 import { isLanguage, localized } from "../shared/language";
 import type { ReloadProfile } from "@printer/contracts";
 
@@ -284,6 +284,10 @@ if (!app.requestSingleInstanceLock()) {
       ipcMain.handle("printer:updates:download", (event) => {
         requireTrustedFrame(event);
         return updates.download();
+      });
+      ipcMain.handle("printer:updates:open-release", (event) => {
+        requireTrustedFrame(event);
+        if (updates.getState().phase === "manual-update") return shell.openExternal(latestReleaseUrl);
       });
       ipcMain.handle("printer:updates:install", (event) => {
         requireTrustedFrame(event);

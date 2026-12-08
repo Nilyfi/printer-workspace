@@ -39,3 +39,22 @@ it("requires a separate restart after download and explains when work blocks it"
   fireEvent.click(screen.getByRole("button", { name: "Перезапустить и обновить" }));
   expect(request).toHaveBeenCalledWith("install");
 });
+
+it("offers the release page and a recheck when automatic updates are unavailable", () => {
+  const request = vi.fn();
+  render(
+    <UpdatesPanel
+      language="en"
+      updates={{
+        state: { phase: "manual-update", currentVersion: "0.1.11", availableVersion: "0.1.12" },
+        request,
+      }}
+    />,
+  );
+  expect(screen.getByRole("status").textContent).toContain("Version 0.1.12 was published without automatic updates");
+  expect(screen.queryByRole("button", { name: "Download update" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Open GitHub releases" }));
+  expect(request).toHaveBeenLastCalledWith("openRelease");
+  fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+  expect(request).toHaveBeenLastCalledWith("check");
+});

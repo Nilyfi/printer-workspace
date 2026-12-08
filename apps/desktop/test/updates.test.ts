@@ -1,13 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NsisUpdater } from "electron-updater";
 import { createUpdateController, type UpdateDriver } from "../src/main/updater";
 
 const nsis = vi.hoisted(() => ({
   checkForUpdates: vi.fn(),
+  currentVersion: { compare: vi.fn() },
   downloadUpdate: vi.fn(),
   quitAndInstall: vi.fn(),
   on: vi.fn(),
 }));
+const fetchRelease = vi.hoisted(() => vi.fn());
+vi.mock("electron", () => ({ net: { fetch: fetchRelease } }));
 vi.mock("electron-updater", () => ({
   NsisUpdater: vi.fn(function () {
     return nsis;
@@ -18,7 +21,7 @@ function setup(enabled = true) {
   let progress: ((percent: number) => void) | undefined;
   let error: (() => void) | undefined;
   const driver = {
-    check: vi.fn<UpdateDriver["check"]>().mockResolvedValue("0.1.12"),
+    check: vi.fn<UpdateDriver["check"]>().mockResolvedValue({ version: "0.1.12", method: "automatic" }),
     download: vi.fn<UpdateDriver["download"]>().mockResolvedValue(undefined),
     install: vi.fn<UpdateDriver["install"]>(),
     onProgress: vi.fn<UpdateDriver["onProgress"]>((listener) => {
@@ -196,5 +199,96 @@ describe("NSIS update feed", () => {
     expect(nsis.quitAndInstall).not.toHaveBeenCalled();
     controller.install();
     expect(nsis.quitAndInstall).toHaveBeenLastCalledWith(false, true);
+  });
+});
+
+describe("GitHub releases without an update manifest", () => {
+  beforeEach(() => {
+    nsis.checkForUpdates.mockReset();
+    nsis.currentVersion.compare.mockReset();
+    fetchRelease.mockReset();
+  });
+  const missingManifest = () =>
+    Object.assign(new Error("latest.yml not found"), {
+      code: "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND",
+    });
+
+  function mockLatestRelease(tag: string, assets: string[] = []) {
+    fetchRelease.mockResolvedValueOnce(
+      Response.json({
+        tag_name: tag,
+        draft: false,
+        prerelease: false,
+        assets: assets.map((name) => ({ name })),
+      }),
+    );
+  }
+
+  it.each([["v0.1.10", 1], ["v0.1.11", 0]])(
+    "reports up to date if stable %s has no manifest and is already covered by this version",
+    async (tag, comparison) => {
+      nsis.checkForUpdates.mockRejectedValueOnce(missingManifest());
+      nsis.currentVersion.compare.mockReturnValueOnce(comparison);
+      mockLatestRelease(tag, ["Printer-Workspace-Setup.exe"]);
+      const controller = createUpdateController({ enabled: true, currentVersion: "0.1.11" });
+
+      expect(await controller.check()).toEqual({ phase: "up-to-date", currentVersion: "0.1.11" });
+      expect(fetchRelease).toHaveBeenLastCalledWith(
+        "https://api.github.com/repos/Nilyfi/printer-workspace/releases/latest",
+        expect.objectContaining({ redirect: "error" }),
+      );
+      expect(nsis.currentVersion.compare).toHaveBeenLastCalledWith(tag.slice(1));
+    },
+  );
+
+  it("reports a newer release without a manifest and prevents automatic download", async () => {
+    nsis.checkForUpdates.mockRejectedValueOnce(missingManifest());
+    nsis.currentVersion.compare.mockReturnValueOnce(-1);
+    mockLatestRelease("v0.1.12", ["Printer-Workspace-Setup-0.1.12.exe"]);
+    const controller = createUpdateController({ enabled: true, currentVersion: "0.1.11" });
+
+    expect(await controller.check()).toEqual({
+      phase: "manual-update",
+      currentVersion: "0.1.11",
+      availableVersion: "0.1.12",
+    });
+    const downloadCalls = nsis.downloadUpdate.mock.calls.length;
+    expect((await controller.download()).phase).toBe("manual-update");
+    expect(nsis.downloadUpdate).toHaveBeenCalledTimes(downloadCalls);
+  });
+
+  it("retries once when the manifest appeared after the first request", async () => {
+    nsis.checkForUpdates.mockRejectedValueOnce(missingManifest()).mockResolvedValueOnce({
+      isUpdateAvailable: true,
+      updateInfo: {
+        version: "0.1.13",
+        files: [{ url: "Printer-Workspace-Setup-0.1.13.exe", sha512: Buffer.alloc(64).toString("base64") }],
+      },
+    });
+    nsis.currentVersion.compare.mockReturnValueOnce(-1);
+    mockLatestRelease("v0.1.13", ["latest.yml"]);
+    const controller = createUpdateController({ enabled: true, currentVersion: "0.1.11" });
+
+    expect(await controller.check()).toMatchObject({
+      phase: "available",
+      availableVersion: "0.1.13",
+    });
+  });
+
+  it("keeps the check error when the release metadata is also unavailable", async () => {
+    nsis.checkForUpdates.mockRejectedValueOnce(missingManifest());
+    fetchRelease.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const controller = createUpdateController({ enabled: true, currentVersion: "0.1.11" });
+
+    expect(await controller.check()).toMatchObject({ phase: "idle", error: "check" });
+  });
+
+  it("does not use the release metadata fallback for unrelated network failures", async () => {
+    nsis.checkForUpdates.mockRejectedValueOnce(new Error("offline"));
+    const calls = fetchRelease.mock.calls.length;
+    const controller = createUpdateController({ enabled: true, currentVersion: "0.1.11" });
+
+    expect(await controller.check()).toMatchObject({ phase: "idle", error: "check" });
+    expect(fetchRelease).toHaveBeenCalledTimes(calls);
   });
 });

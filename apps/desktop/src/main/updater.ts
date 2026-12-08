@@ -1,8 +1,22 @@
+import { net } from "electron";
 import { NsisUpdater } from "electron-updater";
+import { z } from "zod";
 import type { UpdateState } from "../shared/update-contract";
 
+const repository = { owner: "Nilyfi", repo: "printer-workspace" };
+export const latestReleaseUrl = `https://github.com/${repository.owner}/${repository.repo}/releases/latest`;
+const latestReleaseApi = `https://api.github.com/repos/${repository.owner}/${repository.repo}/releases/latest`;
+const githubRelease = z.object({
+  tag_name: z.string().regex(/^v?\d+\.\d+\.\d+$/),
+  draft: z.literal(false),
+  prerelease: z.literal(false),
+  assets: z.array(z.object({ name: z.string() })),
+});
+
+type UpdateOffer = { version: string; method: "automatic" | "manual" };
+
 export type UpdateDriver = {
-  check(): Promise<string | undefined>;
+  check(): Promise<UpdateOffer | undefined>;
   download(): Promise<void>;
   install(): void;
   onProgress(listener: (percent: number) => void): void;
@@ -12,8 +26,7 @@ export type UpdateDriver = {
 function createNsisDriver(): UpdateDriver {
   const updater = new NsisUpdater({
     provider: "github",
-    owner: "Nilyfi",
-    repo: "printer-workspace",
+    ...repository,
     protocol: "https",
     private: false,
   });
@@ -25,7 +38,34 @@ function createNsisDriver(): UpdateDriver {
 
   return {
     async check() {
-      const result = await updater.checkForUpdates();
+      let result;
+      try {
+        result = await updater.checkForUpdates();
+      } catch (error) {
+        if (
+          typeof error !== "object" ||
+          error === null ||
+          !("code" in error) ||
+          error.code !== "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND"
+        ) throw error;
+        // The GitHub provider reads latest.yml before comparing versions.
+        // Confirm the release independently so a bad manifest URL is not hidden.
+        const response = await net.fetch(latestReleaseApi, {
+          headers: { Accept: "application/vnd.github+json" },
+          redirect: "error",
+          cache: "no-cache",
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!response.ok) throw error;
+        const release = githubRelease.parse(await response.json());
+        const version = release.tag_name.replace(/^v/, "");
+        if (updater.currentVersion.compare(version) >= 0) return;
+        if (!release.assets.some(({ name }) => name === "latest.yml")) {
+          return { version, method: "manual" };
+        }
+        // The asset may have appeared since the first check. Keep hash validation.
+        result = await updater.checkForUpdates();
+      }
       if (!result?.isUpdateAvailable) return;
       const { version, files } = result.updateInfo;
       const installer = files?.length === 1 ? files[0] : undefined;
@@ -36,7 +76,7 @@ function createNsisDriver(): UpdateDriver {
       ) {
         throw new Error("Missing or invalid installer in the update manifest");
       }
-      return version;
+      return { version, method: "automatic" };
     },
     async download() {
       await updater.downloadUpdate();
@@ -104,16 +144,18 @@ export function createUpdateController({
       if (
         !enabled ||
         !driver ||
-        !["idle", "up-to-date", "available"].includes(state.phase)
+        !["idle", "up-to-date", "available", "manual-update"].includes(state.phase)
       ) {
         return getState();
       }
       publish({ phase: "checking" });
       try {
-        const version = await driver.check();
-        return version
-          ? publish({ phase: "available", availableVersion: version })
-          : publish({ phase: "up-to-date" });
+        const offer = await driver.check();
+        if (!offer) return publish({ phase: "up-to-date" });
+        return publish({
+          phase: offer.method === "manual" ? "manual-update" : "available",
+          availableVersion: offer.version,
+        });
       } catch {
         return publish({ phase: "idle", error: "check" });
       }

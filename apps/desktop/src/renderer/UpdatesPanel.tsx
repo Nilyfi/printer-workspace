@@ -1,4 +1,4 @@
-import { Download, RefreshCw, RotateCw } from "lucide-react";
+import { Download, ExternalLink, RefreshCw, RotateCw } from "lucide-react";
 import { localized, type Language } from "../shared/language";
 import type { UpdateState } from "../shared/update-contract";
 import { Button } from "./components";
@@ -19,6 +19,11 @@ function updateStatus(language: Language, state: UpdateState | null): string {
       return tr("Проверяем обновления…", "Checking for updates…");
     case "up-to-date":
       return tr("Установлена последняя версия.", "You have the latest version.");
+    case "manual-update":
+      return tr(
+        `Версия ${state.availableVersion} опубликована без автообновления. Подробности на GitHub.`,
+        `Version ${state.availableVersion} was published without automatic updates. See GitHub for details.`,
+      );
     case "available":
       return tr(
         `Доступна версия ${state.availableVersion}.`,
@@ -43,12 +48,14 @@ export function UpdatesPanel({ language, updates }: { language: Language; update
     check: tr("Не удалось проверить обновления. Попробуйте ещё раз.", "Could not check for updates. Try again."),
     download: tr("Не удалось скачать обновление. Попробуйте ещё раз.", "Could not download the update. Try again."),
     install: tr("Не удалось запустить установщик. Попробуйте ещё раз.", "Could not start the installer. Try again."),
+    openRelease: tr("Не удалось открыть GitHub.", "Could not open GitHub."),
     blocked: tr(
       "Завершите текущую операцию с документом или печатью перед перезапуском.",
       "Finish the current document or print operation before restarting.",
     ),
   };
   const problem = actionError ?? state?.error;
+  const canCheck = state && ["idle", "checking", "up-to-date", "manual-update"].includes(state.phase);
 
   return (
     <section className="settings-group">
@@ -65,19 +72,26 @@ export function UpdatesPanel({ language, updates }: { language: Language; update
         )}
         {problem && <p className="notice error" role="alert">{error[problem]}</p>}
         <div className="update-actions">
-          {state?.phase === "available" ? (
+          {state?.phase === "manual-update" ? (
+            <Button icon={ExternalLink} disabled={!!pending} onClick={() => request("openRelease")}>
+              {tr("Открыть релизы на GitHub", "Open GitHub releases")}
+            </Button>
+          ) : null}
+          {state?.phase === "available" && (
             <Button icon={Download} disabled={!!pending} onClick={() => request("download")}>
               {tr("Скачать обновление", "Download update")}
             </Button>
-          ) : state?.phase === "ready" ? (
+          )}
+          {state?.phase === "ready" && (
             <Button icon={RotateCw} disabled={!!pending} onClick={() => request("install")}>
               {tr("Перезапустить и обновить", "Restart and update")}
             </Button>
-          ) : state && state.phase !== "disabled" && state.phase !== "downloading" && state.phase !== "installing" ? (
+          )}
+          {canCheck && (
             <Button icon={RefreshCw} disabled={!!pending || state.phase === "checking"} onClick={() => request("check")}>
               {tr("Проверить обновления", "Check for updates")}
             </Button>
-          ) : null}
+          )}
         </div>
       </div>
     </section>

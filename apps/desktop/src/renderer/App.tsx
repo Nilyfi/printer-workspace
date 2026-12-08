@@ -59,7 +59,8 @@ function AppContent({ bridge }: { bridge: PrinterBridge }) {
   const updates = useAppUpdates();
   const updatePhase = updates.state?.phase;
   const showUpdateShortcut =
-    updatePhase === "available" || updatePhase === "downloading" || updatePhase === "ready";
+    updatePhase === "manual-update" || updatePhase === "available" ||
+    updatePhase === "downloading" || updatePhase === "ready";
   const updateLabel = localized(language, "Обновление приложения", "App update");
   const [state, setState] = useState<AppState | null>(null);
   const [section, setSection] = useState<"scan" | "print">("scan");

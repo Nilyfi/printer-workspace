@@ -12,4 +12,5 @@ export interface PrinterUpdatesBridge {
   check(): Promise<UpdateState>;
   download(): Promise<UpdateState>;
   install(): Promise<UpdateState | "blocked">;
+  openRelease(): Promise<void>;
 }

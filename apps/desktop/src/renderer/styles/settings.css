@@ -142,6 +142,11 @@
   width: min(100%, 300px);
   accent-color: var(--accent);
 }
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .update-actions:empty {
   display: none;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { UpdateState } from "../shared/update-contract";
 
-export type UpdateAction = "check" | "download" | "install";
+export type UpdateAction = "check" | "download" | "install" | "openRelease";
 export interface AppUpdates {
   state: UpdateState | null;
   pending?: UpdateAction;

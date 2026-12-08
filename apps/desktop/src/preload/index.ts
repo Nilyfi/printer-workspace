@@ -50,6 +50,7 @@ const updates: PrinterUpdatesBridge = {
   check: () => ipcRenderer.invoke("printer:updates:check"),
   download: () => ipcRenderer.invoke("printer:updates:download"),
   install: () => ipcRenderer.invoke("printer:updates:install"),
+  openRelease: () => ipcRenderer.invoke("printer:updates:open-release"),
   subscribe(listener) {
     const handler = (_event: Electron.IpcRendererEvent, state: UpdateState) => listener(state);
     ipcRenderer.on("printer:updates:state", handler);
