@@ -4,12 +4,21 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import sharp from "sharp";
 import { PDFDocument, degrees, rgb } from "pdf-lib";
-import type { Page, PrintSide } from "@printer/contracts";
+import {
+  defaultPrintSettings,
+  type DocumentSnapshot,
+  type Page,
+  type PrintSide,
+} from "@printer/contracts";
 import { AssetStore } from "../src/main/assets";
 import { WorkerClient } from "../src/main/worker-client";
 import { DocumentPipeline } from "../src/main/pipeline";
 import { visiblePdfBox, visiblePdfSize } from "../src/main/pdf-geometry";
-import { physicalSize, perspectiveSize } from "@printer/document-core";
+import {
+  composePrintLayout,
+  physicalSize,
+  perspectiveSize,
+} from "@printer/document-core";
 
 async function pdfFixture() {
   const dir = await mkdtemp(path.join(tmpdir(), "printer-pdf-"));
@@ -52,6 +61,7 @@ async function renderedCorners(
   fixture: Awaited<ReturnType<typeof pdfFixture>>,
   bytes: Uint8Array,
   name: string,
+  pageIndex = 0,
 ) {
   const sourcePath = path.join(fixture.dir, `${name}.pdf`);
   const outputPath = path.join(fixture.dir, `${name}.png`);
@@ -59,7 +69,7 @@ async function renderedCorners(
   const rendered = await fixture.worker.call<{
     widthPx: number;
     heightPx: number;
-  }>("pdf/render", { sourcePath, outputPath, pageIndex: 0, maxDimension: 200 });
+  }>("pdf/render", { sourcePath, outputPath, pageIndex, maxDimension: 200 });
   const corners: number[][] = [];
   for (const [x, y] of [
     [5, 5],
@@ -233,6 +243,67 @@ it("regenerates missing and corrupt derived images without changing source asset
   }
 });
 
+function portraitSides(document: DocumentSnapshot) {
+  const paper = {
+    id: "test",
+    name: "120 x 200 pt",
+    widthMm: (120 * 25.4) / 72,
+    heightMm: (200 * 25.4) / 72,
+  };
+  return composePrintLayout(
+    document,
+    { ...defaultPrintSettings(), paperSizeId: paper.id, scale: "actual" },
+    paper,
+  ).sides;
+}
+
+it("keeps all four corners of mixed PDF pages at actual size on portrait sheets", async () => {
+  const fixture = await pdfFixture();
+  try {
+    const input = await PDFDocument.create();
+    cornerPage(input).setRotation(degrees(270));
+    cornerPage(input);
+    cornerPage(input).setRotation(degrees(90));
+    const sourcePath = path.join(fixture.dir, "mixed.pdf");
+    await writeFile(sourcePath, await input.save());
+    const assetId = await fixture.assets.ingest(sourcePath);
+    const pages = input.getPages().map((source, sourcePageIndex): Page => {
+      const { width, height } = visiblePdfSize(source);
+      return {
+        id: String(sourcePageIndex),
+        assetId,
+        kind: "pdf",
+        sourcePageIndex,
+        widthPx: width,
+        heightPx: height,
+        dpiX: 72,
+        dpiY: 72,
+        rotation: sourcePageIndex === 2 ? 90 : 0,
+      };
+    });
+    const document = { id: "mixed", revision: 1, pages };
+    const composed = await fixture.pipeline.composePrintPdf(
+      document,
+      portraitSides(document),
+    );
+    const red = [255, 0, 0];
+    const green = [0, 255, 0];
+    const blue = [0, 0, 255];
+    const yellow = [255, 255, 0];
+    const corners = [
+      [green, yellow, red, blue], // Already portrait via /Rotate.
+      [green, yellow, red, blue], // Landscape, turned counterclockwise.
+      [blue, red, yellow, green], // /Rotate + edit + print turn.
+    ];
+    for (const [i, expected] of corners.entries()) {
+      const rendered = await renderedCorners(fixture, composed, `sheet-${i}`, i);
+      expect(rendered).toEqual({ width: 120, height: 200, corners: expected });
+    }
+  } finally {
+    await fixture.dispose();
+  }
+});
+
 it.each([
   {
     imported: 90,
@@ -296,7 +367,7 @@ it.each([
       const document = { id: "s", revision: 1, pages: [page] };
       const composed = await fixture.pipeline.composePrintPdf(
         document,
-        singleCell(page.id, 120, 200),
+        portraitSides(document),
       );
       expect(await renderedCorners(fixture, composed, "composed")).toEqual({
         width: 120,

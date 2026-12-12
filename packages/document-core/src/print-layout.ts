@@ -5,6 +5,7 @@ import type {
   PrintLayout,
   PrintSettings,
   PrintSide,
+  Rotation,
 } from "@printer/contracts";
 import { physicalSize, positive } from "./geometry";
 import { resolvePrintSelection } from "./print-selection";
@@ -106,20 +107,32 @@ export function composePrintLayout(
         continue;
       }
       const page = byId.get(pageId)!;
-      const size = physicalSize(page);
+      let { widthPt: pageWidth, heightPt: pageHeight } = physicalSize(page);
+      let rotation = page.rotation;
+      // PDF dimensions already include /Rotate and any edits. Turn only the
+      // printed copy 90° counterclockwise before scaling and centering.
+      if (
+        page.kind === "pdf" &&
+        settings.pagesPerSide === 1 &&
+        ((pageWidth > pageHeight && cellWidth < cellHeight) ||
+          (pageWidth < pageHeight && cellWidth > cellHeight))
+      ) {
+        [pageWidth, pageHeight] = [pageHeight, pageWidth];
+        rotation = ((rotation + 270) % 360) as Rotation;
+      }
       const scale =
         settings.pagesPerSide > 1 || settings.scale === "fit"
-          ? Math.min(cellWidth / size.widthPt, cellHeight / size.heightPt)
+          ? Math.min(cellWidth / pageWidth, cellHeight / pageHeight)
           : 1;
-      const contentWidth = size.widthPt * scale;
-      const contentHeight = size.heightPt * scale;
+      const contentWidth = pageWidth * scale;
+      const contentHeight = pageHeight * scale;
       cells.push({
         pageId,
         xPt: xPt + (cellWidth - contentWidth) / 2,
         yPt: yPt + (cellHeight - contentHeight) / 2,
         widthPt: contentWidth,
         heightPt: contentHeight,
-        rotation: page.rotation,
+        rotation,
       });
     }
     sides.push({ widthPt, heightPt, rotation: 0, cells });

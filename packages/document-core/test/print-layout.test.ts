@@ -53,6 +53,56 @@ describe("print layout", () => {
   });
 
   it.each([
+    ["portrait", "actual", 500, 700, 38, 46, [0, 270]],
+    ["landscape", "actual", 700, 500, 46, 38, [270, 0]],
+    ["portrait", "fit", 540, 756, 18, 18, [0, 270]],
+    ["landscape", "fit", 756, 540, 18, 18, [270, 0]],
+  ] as const)(
+    "orients each PDF page before centering on %s paper at %s scale",
+    (orientation, scale, width, height, x, y, rotations) => {
+      const page = {
+        id: "portrait",
+        assetId: "pdf",
+        kind: "pdf",
+        rotation: 0,
+        widthPx: 500,
+        heightPx: 700,
+        dpiX: 72,
+        dpiY: 72,
+      } as const;
+      const mixed = {
+        ...document,
+        pages: [
+          page,
+          { ...page, id: "landscape", widthPx: 700, heightPx: 500 },
+        ],
+      };
+      // Letter with a 540 x 756 pt printable area and a wider right margin.
+      const paper = {
+        id: "Letter",
+        name: "Letter",
+        widthMm: 215.9,
+        heightMm: 279.4,
+        marginsMm: { left: 6.35, top: 6.35, right: 19.05, bottom: 6.35 },
+      };
+      const layout = composePrintLayout(
+        mixed,
+        settings({ orientation, scale, paperSizeId: paper.id }),
+        paper,
+      );
+      expect(layout.sides.map((s) => s.cells[0].rotation)).toEqual(rotations);
+      for (const side of layout.sides) {
+        const cell = side.cells[0];
+        expect(cell.widthPt).toBeCloseTo(width);
+        expect(cell.heightPt).toBeCloseTo(height);
+        expect(cell.xPt).toBeCloseTo(x);
+        expect(cell.yPt).toBeCloseTo(y);
+      }
+      expect(mixed.pages.map((p) => p.rotation)).toEqual([0, 0]);
+    },
+  );
+
+  it.each([
     [1, 5, 5],
     [2, 3, 6],
     [4, 2, 8],

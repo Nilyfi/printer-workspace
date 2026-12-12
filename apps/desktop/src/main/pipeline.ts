@@ -224,7 +224,7 @@ export class DocumentPipeline {
     const pages = new Map(document.pages.map((p) => [p.id, p]));
     const embedded = new Map<
       string,
-      { value: PDFImage | PDFEmbeddedPage; angle: number }
+      { value: PDFImage | PDFEmbeddedPage; pdfRotation: number }
     >();
     const blankPages = new Set<string>();
     // One copier per source document preserves shared fonts and image resources.
@@ -256,8 +256,7 @@ export class DocumentPipeline {
       group.forEach((source, index) =>
         embedded.set(source.id, {
           value: values[index]!,
-          angle:
-            (inputPages[index]!.getRotation().angle + source.rotation) % 360,
+          pdfRotation: inputPages[index]!.getRotation().angle,
         }),
       );
     }
@@ -273,7 +272,7 @@ export class DocumentPipeline {
           if (source.kind === "image")
             item = {
               value: await this.embedImage(pdf, source, "none"),
-              angle: 0,
+              pdfRotation: 0,
             };
           else throw Error(this.t("Страница PDF не подготовлена", "The PDF page is not ready"));
           embedded.set(source.id, item);
@@ -286,7 +285,9 @@ export class DocumentPipeline {
           y,
           cell.widthPt,
           cell.heightPt,
-          item.angle,
+          // Images are already rotated by renderPage. Embedded PDFs need
+          // their intrinsic /Rotate plus the cell's editor and print turns.
+          source.kind === "pdf" ? (item.pdfRotation + cell.rotation) % 360 : 0,
         );
       }
       if (side.rotation) target.setRotation(degrees(side.rotation));
