@@ -208,7 +208,12 @@ export class DocumentPipeline {
   ): Promise<PDFImage> {
     const result = await this.renderPage(page);
     const policy = compressionPolicy(level, "pdf");
-    if (policy.lossless) return pdf.embedPng(await readFile(result.filePath));
+    if (policy.lossless) {
+      const image = await pdf.embedPng(await readFile(result.filePath));
+      // Release decoded pixels before the next scan instead of retaining them until save().
+      await image.embed();
+      return image;
+    }
     return pdf.embedJpg(
       await sharp(result.filePath)
         .jpeg({ quality: policy.jpegQuality, chromaSubsampling: "4:4:4" })

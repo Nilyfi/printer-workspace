@@ -2,10 +2,63 @@ import { it, expect, vi } from "vitest";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
+import sharp from "sharp";
 import { DocumentPipeline } from "../src/main/pipeline";
 import { AssetStore } from "../src/main/assets";
 import type { Page, PrintSide } from "@printer/contracts";
+
+it("embeds lossless scans before decoding the next page", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "printer-scan-perf-"));
+  try {
+    const filePath = path.join(dir, "scan.png");
+    await sharp({
+      create: { width: 8, height: 6, channels: 4, background: "#12345680" },
+    })
+      .png()
+      .toFile(filePath);
+    const pipeline = new DocumentPipeline(
+      new AssetStore(dir),
+      {
+        call: async () => {
+          throw Error("unused");
+        },
+      },
+      dir,
+    );
+    const size = { widthPx: 8, heightPx: 6, dpiX: 72, dpiY: 72 };
+    const pages: Page[] = ["a", "b"].map((id) => ({
+      ...size,
+      id,
+      assetId: id,
+      kind: "image",
+      rotation: 0,
+    }));
+    let previous: PDFImage | undefined;
+    const embedPng = PDFDocument.prototype.embedPng;
+    vi.spyOn(PDFDocument.prototype, "embedPng").mockImplementation(
+      async function (this: PDFDocument, bytes) {
+        previous = await embedPng.call(this, bytes);
+        return previous;
+      },
+    );
+    vi.spyOn(pipeline, "renderPage").mockImplementation(async (page) => {
+      if (page.id === "b") {
+        expect(previous?.doc.context.lookup(previous.ref)).toBeDefined();
+      }
+      return { filePath, ...size };
+    });
+    const bytes = await pipeline.buildPdf(
+      { id: "doc", revision: 0, pages },
+      "none",
+    );
+    const result = await PDFDocument.load(bytes);
+    expect(result.getPageCount()).toBe(2);
+  } finally {
+    vi.restoreAllMocks();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 it("reuses one parsed PDF between import and layouts, and shares resources for multiple source pages", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "printer-pdf-perf-"));
