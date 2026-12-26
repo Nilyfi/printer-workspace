@@ -554,39 +554,50 @@ test("restoring a scan slides a notification away without resizing the preview",
   const restored = await electron.launch(options);
   try {
     const page = await restored.firstWindow();
-    await page.emulateMedia({ reducedMotion: "no-preference" });
     const message = page
       .getByRole("status")
       .filter({ hasText: "Восстановлен предыдущий документ" });
+    const toast = page.locator(".recovery-toast");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(message).toBeVisible();
+    await expect(toast).toHaveCSS("transition-duration", "0s");
+    await page
+      .getByRole("button", { name: "Закрыть уведомление о восстановлении" })
+      .click();
+    await expect(toast).toHaveCSS("display", "none");
+
+    // Install before reload so the recovery timer starts on the test clock.
+    // Only skip the five-second dwell. Chromium still runs the CSS slide.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.clock.install();
+    await page.reload();
     await expect(message).toBeVisible();
     await screenshot(page, "14-restored-scan.png");
     const stage = page.getByRole("region", {
       name: "Предпросмотр сканирования",
     });
     const before = await stage.boundingBox();
-    const movedUp = await message.evaluate(async (el) => {
-      let lowest = el.getBoundingClientRect().top;
-      let movedUp = false;
-      while (el.getClientRects().length) {
-        const top = el.getBoundingClientRect().top;
-        if (top < lowest - 2) movedUp = true;
-        lowest = Math.max(lowest, top);
-        await new Promise(requestAnimationFrame);
-      }
-      return movedUp;
+    // Start sampling before advancing the clock, even on a busy test runner.
+    const slide = await message.evaluateHandle((el) => {
+      const start = el.getBoundingClientRect().top;
+      return {
+        movedUp: new Promise<boolean>((resolve) => {
+          let moved = false;
+          function sample() {
+            if (!el.getClientRects().length) return resolve(moved);
+            if (el.getBoundingClientRect().top < start - 2) moved = true;
+            requestAnimationFrame(sample);
+          }
+          requestAnimationFrame(sample);
+        }),
+      };
     });
+    await page.clock.fastForward(5000);
+    const movedUp = await slide.evaluate((sample) => sample.movedUp);
+    await slide.dispose();
     expect(await stage.boundingBox()).toEqual(before);
     expect(movedUp).toBe(true);
     await expect(message).toHaveCount(0);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.reload();
-    await expect(message).toBeVisible();
-    const toast = page.locator(".recovery-toast");
-    await expect(toast).toHaveCSS("transition-duration", "0s");
-    await page
-      .getByRole("button", { name: "Закрыть уведомление о восстановлении" })
-      .click();
-    await expect(toast).toHaveCSS("display", "none");
   } finally {
     await restored.close();
   }
